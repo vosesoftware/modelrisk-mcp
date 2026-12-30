@@ -33,6 +33,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from modelrisk_mcp.config import PROFILE_VARIABLE, PROFILES
+
 # Default server entry key. Users can override with --name; this is the
 # name that appears as Claude's "ModelRisk tools" section header.
 _DEFAULT_SERVER_NAME = "modelrisk"
@@ -181,8 +183,13 @@ def discover_clients() -> list[ClientTarget]:
 # ---------------------------------------------------------------------------
 
 
-def resolve_server_entry() -> dict[str, Any]:
+def resolve_server_entry(profile: str | None = None) -> dict[str, Any]:
     """Return the JSON object that should be written for our server.
+
+    `profile` "wizards" adds `--profile wizards`, so that the app gets the
+    seven wizard tools alone. The two words go after what the command
+    itself needs: a Python started with `--profile` and no `-m
+    modelrisk_mcp` ends with "Unknown option".
 
     Strategy:
     1. Running as the standalone exe (PyInstaller sets `sys.frozen`):
@@ -197,12 +204,47 @@ def resolve_server_entry() -> dict[str, Any]:
     3. Fall back to running this Python interpreter as `-m modelrisk_mcp`.
        Works regardless of installed-shim status.
     """
+    entry: dict[str, Any]
     if getattr(sys, "frozen", False):
-        return {"command": sys.executable}
-    exe = shutil.which("modelrisk-mcp")
-    if exe:
-        return {"command": exe}
-    return {"command": sys.executable, "args": ["-m", "modelrisk_mcp"]}
+        entry = {"command": sys.executable}
+    elif exe := shutil.which("modelrisk-mcp"):
+        entry = {"command": exe}
+    else:
+        entry = {"command": sys.executable, "args": ["-m", "modelrisk_mcp"]}
+    if profile is not None and profile != PROFILES[0]:
+        entry["args"] = [*entry.get("args", []), "--profile", profile]
+    return entry
+
+
+def entry_profile(entry: Any) -> str:
+    """The profile a registered entry starts the server with: its
+    `--profile`, else its MODELRISK_MCP_PROFILE, else "default"."""
+    if not isinstance(entry, dict):
+        return PROFILES[0]
+    args = entry.get("args")
+    words = [str(a) for a in args] if isinstance(args, list) else []
+    env = entry.get("env")
+    asked = str(env.get(PROFILE_VARIABLE, "")) if isinstance(env, dict) else ""
+    for i, word in enumerate(words):
+        if word == "--profile" and i + 1 < len(words):
+            asked = words[i + 1]
+        elif word.startswith("--profile="):
+            asked = word.partition("=")[2]
+    asked = asked.strip().lower()
+    return asked if asked in PROFILES else PROFILES[0]
+
+
+def _python_without_module(entry: dict[str, Any]) -> bool:
+    """A Python that is given our options but not our module: it ends at
+    once with "Unknown option". The 0.5.0 manual said to add `--profile
+    wizards` as the whole of `args`, which is right only where the command
+    is modelrisk-mcp itself."""
+    args = entry.get("args")
+    program = Path(str(entry.get("command", "")).replace("\\", "/")).stem.lower()
+    return (
+        (program == "py" or program.startswith("python"))
+        and isinstance(args, list) and bool(args) and str(args[0]).startswith("--profile")
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -276,8 +318,10 @@ def install(
     clients: list[ClientTarget] | None = None,
     server_entry: dict[str, Any] | None = None,
     force: bool = False,
+    profile: str | None = None,
 ) -> list[InstallResult]:
-    """Add the modelrisk server entry to every discovered client config.
+    """Add the modelrisk server entry to every discovered client config,
+    with all the tools or, with `profile` "wizards", the wizard tools alone.
 
     Returns a per-client result list. Does not raise on per-client
     errors (returns them in the result) so a partial success still
@@ -290,7 +334,7 @@ def install(
             "No supported MCP clients detected on this machine. Supported: "
             + ", ".join(dict.fromkeys(t.name for t in known_clients())) + "."
         )
-    entry = server_entry if server_entry is not None else resolve_server_entry()
+    entry = server_entry if server_entry is not None else resolve_server_entry(profile)
     results: list[InstallResult] = []
     for target in targets:
         try:
@@ -326,27 +370,30 @@ def select_clients(ids: list[str]) -> list[ClientTarget]:
     return chosen
 
 
-def _entry_state(target: ClientTarget, server_name: str) -> tuple[str, str | None]:
+def _entry_state(target: ClientTarget, server_name: str) -> tuple[str, str | None, str | None]:
     """Where one installed client stands: ("not_added" | "added" | "broken"
-    | "unreadable", the command its entry starts)."""
+    | "unreadable", the command its entry starts, its profile)."""
     if not target.config_path.is_file():
-        return "not_added", None
+        return "not_added", None, None
     try:
         data = _read_config(target.config_path)
     except InstallError:
-        return "unreadable", None
+        return "unreadable", None, None
     servers = data.get(target.servers_key)
     if not isinstance(servers, dict) or server_name not in servers:
-        return "not_added", None
+        return "not_added", None, None
     entry = servers[server_name]
     command = entry.get("command") if isinstance(entry, dict) else None
+    profile = entry_profile(entry)
     if not isinstance(command, str) or not command.strip():
-        return "broken", None
+        return "broken", None, profile
+    if _python_without_module(entry):
+        return "broken", command, profile
     # Only an absolute path can be checked: a bare command ("uvx") is found
     # on PATH by the client, not by us.
     if Path(command).is_absolute() and not Path(command).exists():
-        return "broken", command
-    return "added", command
+        return "broken", command, profile
+    return "added", command, profile
 
 
 def status(server_name: str = _DEFAULT_SERVER_NAME) -> list[dict[str, Any]]:
@@ -358,7 +405,9 @@ def status(server_name: str = _DEFAULT_SERVER_NAME) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for target in known_clients():
         installed = is_installed(target)
-        state, command = _entry_state(target, server_name) if installed else ("not_installed", None)
+        state, command, profile = (
+            _entry_state(target, server_name) if installed else ("not_installed", None, None)
+        )
         rows.append({
             "id": target.id,
             "name": target.name,
@@ -366,6 +415,7 @@ def status(server_name: str = _DEFAULT_SERVER_NAME) -> list[dict[str, Any]]:
             "config_path": str(target.config_path),
             "state": state,
             "command": command,
+            "profile": profile,
         })
     return rows
 
@@ -499,11 +549,15 @@ def _install_one(
 
     existing = servers.get(server_name)
     if existing is not None and existing != entry and not force:
+        has, wanted = entry_profile(existing), entry_profile(entry)
         return InstallResult(
             client=target.name,
             config_path=target.config_path,
             action="skipped",
             message=(
+                f"{server_name!r} is already connected, with {_offers(has)}. "
+                f"Re-run with --force to connect {_offers(wanted)} instead."
+                if has != wanted else
                 f"{server_name!r} already configured with a different command. "
                 "Re-run with --force to overwrite, or use --name <other> to "
                 "register under a different key."
@@ -521,6 +575,10 @@ def _install_one(
         backup_path=backup,
         message=f"Registered {server_name!r} -> {entry}",
     )
+
+
+def _offers(profile: str) -> str:
+    return "the wizard tools only" if profile == "wizards" else "all the tools"
 
 
 def _uninstall_one(target: ClientTarget, server_name: str) -> InstallResult:
@@ -561,6 +619,7 @@ __all__ = [
     "InstallError",
     "InstallResult",
     "discover_clients",
+    "entry_profile",
     "install",
     "is_installed",
     "known_clients",

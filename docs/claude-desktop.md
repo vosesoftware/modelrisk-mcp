@@ -80,11 +80,11 @@ Replace `C:/Users/you/source/repos/modelrisk-mcp` with the actual path to your c
 }
 ```
 
-You can also pass `--read-only` in the `args` list to disable every building/simulation tool — useful for sensitive workflows where you only want Claude to inspect:
+You can also pass `--read-only` to disable every building/simulation tool — useful for sensitive workflows where you only want Claude to inspect. It goes at the end of `args`, after what the command itself needs:
 
-```json
-"args": ["-m", "modelrisk_mcp", "--read-only"]
-```
+- `"command": "C:/path/to/modelrisk-mcp.exe", "args": ["--read-only"]`
+- `"command": "C:/path/to/python.exe", "args": ["-m", "modelrisk_mcp", "--read-only"]`
+- `"command": "uv", "args": ["run", "--directory", "C:/Users/you/source/repos/modelrisk-mcp", "python", "-m", "modelrisk_mcp", "--read-only"]`
 
 ## Restart Claude Desktop
 
@@ -104,7 +104,7 @@ With ModelRisk Wizards 1.5.1 or later on the same PC, Claude can also fill in a 
 
 | Symptom | Cause |
 |---|---|
-| Tools don't appear in Claude after restart | Config syntax error or wrong path. Open the file in VS Code; it'll flag JSON issues. |
+| Tools don't appear in Claude after restart | Config syntax error or wrong path. Open the file in VS Code; it'll flag JSON issues. `"command": "modelrisk-mcp"` without a path works only when the Scripts folder of your Python is on the PATH. |
 | `ExcelNotRunningError` | Excel isn't open. Launch Excel before invoking ModelRisk tools. |
 | `ModelRiskNotLoadedError` | The ModelRisk add-in isn't loaded in Excel. In Excel, go to *File → Options → Add-ins* and confirm ModelRisk is enabled. |
 | There are no `wizard_*` tools | ModelRisk Wizards isn't installed on this PC, its version is too old, or Claude hasn't been restarted since. |

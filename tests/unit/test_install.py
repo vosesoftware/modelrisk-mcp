@@ -296,7 +296,7 @@ class TestCliDispatch:
         monkeypatch.setattr(install_mod, "discover_clients", fake_discover)
         monkeypatch.setattr(
             install_mod, "resolve_server_entry",
-            lambda: {"command": "demo"},
+            lambda profile=None: {"command": "demo"},
         )
 
         from modelrisk_mcp.__main__ import main as cli_main

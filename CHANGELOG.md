@@ -2,6 +2,19 @@
 
 All notable changes to ModelRisk MCP. Follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] — 2026-12-30
+
+### Added
+
+- **`modelrisk-mcp install --profile wizards`** connects only the seven wizard tools. An app that is already connected keeps its entry until you add `--force`; `install --force` connects all the tools again. `uninstall` removes either.
+- `modelrisk-mcp status` says which apps have the wizard tools only, and `status --json` gives each app's `profile`.
+
+### Fixed
+
+- **The guides gave `args` without the command they belong to.** The user manual said to add `"args": ["--profile", "wizards"]` to the server's entry. That is right where the entry starts `modelrisk-mcp.exe`, as the README's example does. Where it starts `python.exe`, which `install` writes when it doesn't find `modelrisk-mcp` on the PATH, the server ended at once with "Unknown option". There it has to be `["-m", "modelrisk_mcp", "--profile", "wizards"]`. The guide for Claude Desktop had the same gap at `--read-only`. Every example now names its command, and a test starts each one.
+- `modelrisk-mcp status` reports such an entry as broken. `install --profile wizards --force` repairs it.
+- The README and the guides say when `modelrisk-mcp` alone, without a path, isn't found.
+
 ## [0.5.0] — 2026-12-30
 
 ### Added

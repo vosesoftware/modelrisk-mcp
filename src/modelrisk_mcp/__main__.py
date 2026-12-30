@@ -275,6 +275,17 @@ def _run_install(mode: Literal["install", "uninstall"], argv: list[str]) -> None
                 "already taken by a different command."
             ),
         )
+        parser.add_argument(
+            "--profile",
+            choices=PROFILES,
+            default=None,
+            help=(
+                "'wizards' connects only the seven wizard_* tools, which "
+                "fill in a wizard of ModelRisk Wizards. 'default' connects "
+                "everything, as without this option. To change an app that "
+                "is already connected, add --force."
+            ),
+        )
     args = parser.parse_args(argv)
 
     try:
@@ -282,6 +293,7 @@ def _run_install(mode: Literal["install", "uninstall"], argv: list[str]) -> None
         if mode == "install":
             results = install_mod.install(
                 server_name=args.name, clients=clients, force=args.force,
+                profile=args.profile,
             )
         else:
             results = install_mod.uninstall(server_name=args.name, clients=clients)
@@ -340,7 +352,8 @@ def _run_status(argv: list[str]) -> None:
         }))
         raise SystemExit(0)
     for r in rows:
-        print(f"  {r['id']:<24} {r['state']:<14} {r['name']}")
+        only = "  (the wizard tools only)" if r["profile"] == "wizards" else ""
+        print(f"  {r['id']:<24} {r['state']:<14} {r['name']}{only}")
         if r["installed"]:
             print(f"      {r['config_path']}")
     raise SystemExit(0)

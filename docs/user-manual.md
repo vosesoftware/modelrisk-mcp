@@ -184,7 +184,16 @@ No tool clicks Generate. The questions, limits and checks belong to ModelRisk Wi
 
 ### Only the wizard tools
 
-By default the server offers the wizard tools beside its 59 others. With `--profile wizards` it offers the seven alone, and nothing that reads or changes a workbook. `modelrisk-mcp install` doesn't set this: add `"args": ["--profile", "wizards"]` to the server's entry in the app's settings file by hand. With this profile the tools are there even when ModelRisk Wizards is missing, and each call says what to install.
+By default the server offers the wizard tools beside its 59 others. With `--profile wizards` it offers the seven alone, and nothing that reads or changes a workbook. With this profile the tools are there even when ModelRisk Wizards is missing, and each call says what to install.
+
+Run `modelrisk-mcp install --profile wizards` (0.5.1 and later) and restart the app. An app that is already connected keeps its entry until you add `--force`; `modelrisk-mcp install --force` connects all the tools again.
+
+By hand, what belongs in `args` depends on the command in the server's entry:
+
+- `"command": "C:/path/to/modelrisk-mcp.exe", "args": ["--profile", "wizards"]`
+- `"command": "C:/path/to/python.exe", "args": ["-m", "modelrisk_mcp", "--profile", "wizards"]`
+
+`modelrisk-mcp` alone, without a path, is found only when the Scripts folder of your Python is on the PATH. Then the first line holds for it too.
 
 ---
 

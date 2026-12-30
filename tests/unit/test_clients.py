@@ -8,6 +8,7 @@ Claude, Cursor or VS Code settings of the machine running the tests.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -136,7 +137,7 @@ class TestStatus:
     def test_cli_json_is_the_contract(self, machine: Path, capsys: pytest.CaptureFixture[str],
                                       monkeypatch: pytest.MonkeyPatch) -> None:
         _store_folder(machine)
-        monkeypatch.setattr(install_mod, "resolve_server_entry", lambda: {"command": "C:/x/modelrisk-mcp.exe"})
+        monkeypatch.setattr(install_mod, "resolve_server_entry", lambda profile=None: {"command": "C:/x/modelrisk-mcp.exe"})
         from modelrisk_mcp.__main__ import main
         with pytest.raises(SystemExit) as exc:
             main(["status", "--json"])
@@ -149,13 +150,102 @@ class TestStatus:
         assert "LocalCache" in desktop["config_path"]
 
 
+class TestProfile:
+    @pytest.mark.parametrize("on_path", [True, False])
+    def test_install_status_uninstall(self, on_path: bool, machine: Path, monkeypatch: pytest.MonkeyPatch,
+                                      capsys: pytest.CaptureFixture[str]) -> None:
+        from modelrisk_mcp.__main__ import main
+
+        def run(*argv: str) -> str:
+            with pytest.raises(SystemExit) as exc:
+                main(list(argv))
+            assert exc.value.code == 0
+            return capsys.readouterr().out
+
+        exe = machine / "bin" / "modelrisk-mcp.exe"
+        exe.parent.mkdir()
+        exe.write_bytes(b"")
+        monkeypatch.setattr(install_mod.shutil, "which",
+                            lambda name: str(exe) if on_path and name == "modelrisk-mcp" else None)
+        entry = {"command": str(exe)} if on_path else {"command": sys.executable, "args": ["-m", "modelrisk_mcp"]}
+        only = {**entry, "args": [*entry.get("args", []), "--profile", "wizards"]}
+        settings = machine / "home" / ".cursor" / "mcp.json"
+        settings.parent.mkdir()
+        settings.write_text(json.dumps({"mcpServers": {"other": {"command": "y"}}}), encoding="utf-8")
+
+        def servers() -> dict[str, object]:
+            return dict(json.loads(settings.read_text(encoding="utf-8"))["mcpServers"])
+
+        def row() -> dict[str, object]:
+            return next(dict(c) for c in json.loads(run("status", "--json"))["clients"] if c["id"] == "cursor")
+
+        run("install", "--profile", "wizards")
+        assert servers() == {"other": {"command": "y"}, "modelrisk": only}
+        assert (row()["state"], row()["profile"]) == ("added", "wizards")
+        assert "the wizard tools only" in run("status")
+        # an app that is connected keeps its entry until --force, in both directions
+        assert "with the wizard tools only. Re-run with --force to connect all the tools instead" in run("install")
+        assert servers()["modelrisk"] == only
+        run("install", "--force")
+        assert servers()["modelrisk"] == entry and row()["profile"] == "default"
+        assert "the wizard tools only" not in run("status")
+        assert "with all the tools. Re-run with --force to connect the wizard tools only" in run(
+            "install", "--profile", "wizards")
+        assert servers()["modelrisk"] == entry
+        run("install", "--profile", "wizards", "--force")
+        assert servers()["modelrisk"] == only
+        run("uninstall")
+        assert servers() == {"other": {"command": "y"}}
+        assert (row()["state"], row()["profile"]) == ("not_added", None)
+
+    def test_claude_code_gets_the_words_through_its_command_line(self, machine: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+        import subprocess
+        calls: list[list[str]] = []
+        monkeypatch.setattr(install_mod, "_claude_cli", lambda: "C:/bin/claude.exe")
+        monkeypatch.setattr(install_mod.shutil, "which", lambda name: f"C:/bin/{name}.exe")
+        monkeypatch.setattr(subprocess, "run", lambda command, **_: (
+            calls.append(command), subprocess.CompletedProcess(command, 0, "", ""))[1])
+        install_mod.install(clients=select_clients(["claude-code"]), profile="wizards")
+        assert calls == [["C:/bin/claude.exe", "mcp", "add", "modelrisk", "--scope", "user", "--",
+                          "C:/bin/modelrisk-mcp.exe", "--profile", "wizards"]]
+
+    def test_the_standalone_exe(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(install_mod.sys, "frozen", True, raising=False)
+        monkeypatch.setattr(install_mod.sys, "executable", "C:/x/modelrisk-mcp.exe")
+        assert install_mod.resolve_server_entry("wizards") == {
+            "command": "C:/x/modelrisk-mcp.exe", "args": ["--profile", "wizards"]}
+
+    @pytest.mark.parametrize(("entry", "profile"), [
+        ({"command": "x"}, "default"),
+        ({"command": "x", "args": ["--profile", "wizards"]}, "wizards"),
+        ({"command": "x", "args": ["--profile=wizards"]}, "wizards"),
+        ({"command": "x", "args": ["--profile"]}, "default"),
+        ({"command": "x", "env": {"MODELRISK_MCP_PROFILE": "Wizards"}}, "wizards"),
+        ({"command": "x", "env": {"MODELRISK_MCP_PROFILE": "wizards"}, "args": ["--profile", "default"]}, "default"),
+        ({"command": "x", "args": "--profile wizards", "env": []}, "default"),
+        ("x", "default"),
+    ])
+    def test_the_profile_of_an_entry(self, entry: object, profile: str) -> None:
+        assert install_mod.entry_profile(entry) == profile
+
+    def test_a_python_without_the_module_is_broken(self, machine: Path) -> None:
+        """What the 0.5.0 manual led to where the entry starts Python."""
+        settings = machine / "home" / ".cursor" / "mcp.json"
+        settings.parent.mkdir()
+        for args, state in ((["--profile", "wizards"], "broken"), (["-m", "modelrisk_mcp", "--profile", "wizards"], "added")):
+            settings.write_text(json.dumps({"mcpServers": {"modelrisk": {"command": sys.executable, "args": args}}}), encoding="utf-8")
+            row = next(r for r in status() if r["id"] == "cursor")
+            assert (row["state"], row["profile"]) == (state, "wizards")
+
+
 class TestCliClientFilter:
     def test_install_touches_only_the_named_client(self, machine: Path,
                                                     monkeypatch: pytest.MonkeyPatch) -> None:
         home = machine / "home"
         (home / ".cursor").mkdir()
         (home / ".gemini").mkdir()
-        monkeypatch.setattr(install_mod, "resolve_server_entry", lambda: {"command": "C:/x/modelrisk-mcp.exe"})
+        monkeypatch.setattr(install_mod, "resolve_server_entry", lambda profile=None: {"command": "C:/x/modelrisk-mcp.exe"})
         from modelrisk_mcp.__main__ import main
         with pytest.raises(SystemExit) as exc:
             main(["install", "--client", "cursor"])
