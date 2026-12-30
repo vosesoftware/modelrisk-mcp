@@ -20,7 +20,22 @@ on:
 permissions: {}
 
 jobs:
+  real-excel-tests:
+    # GitHub's machines have no Excel, so the tests against real Excel and
+    # ModelRisk run on a PC before the tag (CLAUDE.md, "Before every
+    # release"). This stops the release when their record is missing or
+    # was made with other code. Every other job waits for it.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the record of the real-Excel tests
+        run: python3 scripts/real_excel_tests.py --check
+
   build-wheel:
+    needs: real-excel-tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -57,6 +72,7 @@ jobs:
           path: dist/*
 
   build-windows-exe:
+    needs: real-excel-tests
     runs-on: windows-latest
     permissions:
       contents: read
@@ -111,7 +127,8 @@ jobs:
           path: dist/modelrisk-mcp.mcpb
 
   publish-pypi:
-    needs: build-wheel
+    # A version on PyPI cannot be replaced, so the exe has to build and answer first.
+    needs: [build-wheel, build-windows-exe]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

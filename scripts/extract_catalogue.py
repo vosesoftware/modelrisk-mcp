@@ -17,7 +17,7 @@ Run from a checkout of the modelrisk-mcp repo with the ModelRisk repo
 cloned alongside:
 
     uv run python scripts/extract_catalogue.py \
-        --modelrisk-repo C:/Users/timou/source/repos/ModelRisk
+        --modelrisk-repo C:/source/ModelRisk
 """
 
 from __future__ import annotations

@@ -1,16 +1,18 @@
 """Phase 3 building-tool integration tests.
 
 Each test exercises a real Excel — the conftest fixture skips the suite
-if Excel isn't running. We use a scratch cell we choose deliberately
-(`ZZ999`) so we never collide with anything the user might have in
-their workbook.
+if Excel isn't running. They write into a throwaway workbook that the
+fixture creates and closes, never into one the user has open.
 
 Acceptance criteria from spec §13 Phase 3 covered here:
 - Default dry_run=True doesn't mutate.
 - dry_run=False writes through to Excel.
-- The write lands in Excel's undo stack (verified by Excel.Undo).
 - The audit log is created in %LOCALAPPDATA%\\VoseSoftware\\modelrisk-mcp.
 - restore_cell round-trip recovers the pre-write state.
+
+The spec also asked that a write lands in Excel's undo stack. It cannot:
+Excel records only what the user does, and a change made through COM
+empties that stack. `restore_cell` is the way back.
 """
 
 from __future__ import annotations
@@ -26,8 +28,6 @@ from modelrisk_mcp.config import Settings
 from modelrisk_mcp.safety import WriterMutex
 from modelrisk_mcp.tools import building, reading, restore
 
-# A cell we use as scratch — far enough from typical model content that
-# we won't clobber anything important. Tests clean up after themselves.
 SCRATCH_CELL = "ZZ999"
 
 
@@ -37,11 +37,7 @@ def scratch_bridge(
 ) -> Iterator[tuple[ModelRiskBridge, Path, str, str]]:
     """Build a ModelRiskBridge that writes its audit log into tmp_path
     and yields (bridge, audit_log, workbook_name, sheet)."""
-    workbooks = excel_bridge.list_workbooks()
-    if not workbooks:
-        pytest.skip("No workbooks open in Excel.")
-    wb = workbooks[0]
-    sheet = wb.active_sheet or (wb.sheets[0] if wb.sheets else "Sheet1")
+    book = excel_bridge._ensure().books.add()
     audit_log = tmp_path / "writes.log"
     settings = Settings(log_dir=tmp_path, writes_log_name="writes.log")
     bridge = ModelRiskBridge(
@@ -50,15 +46,10 @@ def scratch_bridge(
         writer_mutex=WriterMutex(name="modelrisk-mcp-test-phase3-integration"),
     )
     reading.set_bridge_for_testing(bridge)
-    # Save pre-state of the scratch cell so we can fully restore.
-    pre = excel_bridge.get_cell(wb.name, sheet, SCRATCH_CELL)
     try:
-        yield bridge, audit_log, wb.name, sheet
+        yield bridge, audit_log, book.name, book.sheets[0].name
     finally:
-        try:
-            excel_bridge.write_cell(wb.name, sheet, SCRATCH_CELL, pre.formula)
-        except Exception:
-            pass
+        book.close()
         reading.set_bridge_for_testing(None)
 
 
@@ -79,15 +70,11 @@ def test_dry_run_does_not_mutate(
     assert not audit_log.exists() or audit_log.read_text(encoding="utf-8") == ""
 
 
-def test_write_then_undo_round_trip(
+def test_write_reaches_the_cell_and_the_audit_log(
     scratch_bridge: tuple[ModelRiskBridge, Path, str, str],
     excel_bridge: ExcelBridge,
 ) -> None:
-    """The write must land in Excel's undo stack (spec §13 Phase 3
-    acceptance)."""
     _, audit_log, workbook, sheet = scratch_bridge
-    pre = excel_bridge.get_cell(workbook, sheet, SCRATCH_CELL)
-    # Commit.
     building.insert_distribution(
         workbook, sheet, SCRATCH_CELL,
         "VoseNormal",
@@ -96,11 +83,6 @@ def test_write_then_undo_round_trip(
     )
     written = excel_bridge.get_cell(workbook, sheet, SCRATCH_CELL)
     assert written.formula == "=VoseNormal(0,1)"
-    # Excel.Undo restores the pre-state.
-    excel_bridge.undo()
-    after_undo = excel_bridge.get_cell(workbook, sheet, SCRATCH_CELL)
-    assert after_undo.formula == pre.formula
-    # Audit log captured the commit.
     assert audit_log.exists()
     contents = audit_log.read_text(encoding="utf-8").strip()
     assert "VoseNormal(0,1)" in contents

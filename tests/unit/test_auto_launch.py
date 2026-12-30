@@ -1,19 +1,22 @@
 """Tests for auto-launching ModelRisk when no Excel is running.
 
-The bridge starts an attachable Excel via ``xw.App(add_book=True)`` and
-registers the ModelRisk XLL into it (rather than erroring or relying on
-the user to open Excel first). A bare ``modelrisk.exe`` launch was tried
-and rejected: it brings Excel up on the start screen with no workbook,
-which is absent from the COM ROT and therefore unattachable. These tests
+The bridge starts ModelRisk through its own launcher, and without one it
+starts an attachable Excel via ``xw.App(add_book=True)`` and registers the
+ModelRisk XLL into it (rather than erroring or relying on the user to open
+Excel first). The launcher brings Excel up on the start screen with no
+workbook, which xlwings does not see, so the bridge adds one. These tests
 drive the launch + attach loop with a fake xlwings whose ``apps.active``
-flips from None to an app once ``App(add_book=True)`` is called."""
+flips from None to an app once Excel is started."""
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from modelrisk_mcp.bridge import excel
 from modelrisk_mcp.bridge.excel import ExcelBridge
 from modelrisk_mcp.errors import ExcelNotRunningError
 
@@ -54,6 +57,70 @@ def _bridge(xw: _FakeXlwings, *, auto_launch: bool) -> ExcelBridge:
     b.register_modelrisk_xlls = lambda: []  # type: ignore[method-assign]
     b.find_modelrisk_xll_paths = lambda: []  # type: ignore[method-assign]
     return b
+
+
+@pytest.fixture(autouse=True)
+def _no_real_launcher(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests must not start the ModelRisk of the PC they run on."""
+    monkeypatch.setattr(excel, "_modelrisk_launcher", lambda: None)
+    monkeypatch.setattr(excel, "_excel_without_workbook", lambda: None)
+
+
+class TestThroughTheLauncher:
+    """ModelRisk's own launcher comes first: with "Start with Excel" off, ModelRisk works in no other new Excel."""
+
+    def _starts(
+        self, monkeypatch: pytest.MonkeyPatch, xw: _FakeXlwings, *, seen_after: float = 0.0
+    ) -> list[str]:
+        """What was done, in order; xlwings sees the Excel `seen_after` seconds after it got its workbook."""
+        did: list[str] = []
+        clock = [0.0]
+
+        def sleep(seconds: float) -> None:
+            clock[0] += seconds
+            if "workbook" in did and clock[0] >= seen_after:
+                xw.go_live()
+
+        monkeypatch.setattr(excel.time, "monotonic", lambda: clock[0])
+        monkeypatch.setattr(excel.time, "sleep", sleep)
+
+        def add() -> None:
+            did.append("workbook")
+            sleep(0)
+
+        books = SimpleNamespace(Count=0, Add=add)
+        monkeypatch.setattr(excel, "_modelrisk_launcher", lambda: Path("C:/ModelRisk.exe"))
+        monkeypatch.setattr(
+            excel, "_excel_without_workbook", lambda: SimpleNamespace(Workbooks=books) if did else None
+        )
+        monkeypatch.setattr(excel.subprocess, "Popen", lambda *a, **k: did.append("launcher"))
+        return did
+
+    @pytest.mark.parametrize("seen_after", [0.0, 2.0])
+    def test_any_tool_gets_the_launchers_excel(self, seen_after: float, monkeypatch: pytest.MonkeyPatch) -> None:
+        xw = _FakeXlwings()
+        b = _bridge(xw, auto_launch=True)
+        did = self._starts(monkeypatch, xw, seen_after=seen_after)
+        b.connect()
+        assert did == ["launcher", "workbook"]
+        assert b._app is xw.apps.active
+        assert xw.app_calls == []  # no second Excel
+
+    def test_an_excel_that_cannot_be_attached_is_started_as_before(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        xw = _FakeXlwings()
+        b = _bridge(xw, auto_launch=True)
+        did = self._starts(monkeypatch, xw, seen_after=60)
+        b.connect()
+        assert did == ["launcher", "workbook"]
+        assert len(xw.app_calls) == 1
+
+    def test_nothing_is_started_when_auto_launch_is_off(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        xw = _FakeXlwings()
+        b = _bridge(xw, auto_launch=False)
+        did = self._starts(monkeypatch, xw)
+        with pytest.raises(ExcelNotRunningError):
+            b.connect()
+        assert did == []
 
 
 class TestLaunchModelrisk:
@@ -133,3 +200,58 @@ class TestEnvToggle:
     def test_env_default_on(self, monkeypatch) -> None:
         monkeypatch.delenv("MODELRISK_AUTO_LAUNCH", raising=False)
         assert ExcelBridge()._auto_launch is True
+
+
+class _Windows:
+    """The windows of one Excel (process 7), topmost first, and which of their grids answers."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, answers: dict[int, bool]) -> None:
+        win32gui = pytest.importorskip("win32gui")
+        win32process = pytest.importorskip("win32process")
+        from xlwings import _xlwindows
+
+        def each(call: Any, extra: Any) -> None:
+            for hwnd in answers:
+                call(hwnd, extra)
+
+        monkeypatch.setattr(win32gui, "EnumWindows", each)
+        monkeypatch.setattr(win32gui, "GetClassName", lambda hwnd: "XLMAIN")
+        monkeypatch.setattr(win32process, "GetWindowThreadProcessId", lambda hwnd: (1, 7 if hwnd < 100 else 8))
+        monkeypatch.setattr(_xlwindows, "is_hwnd_xl_app", lambda hwnd: answers[hwnd])
+
+
+def _app_on(hwnd: int) -> Any:
+    return SimpleNamespace(impl=SimpleNamespace(_hwnd=hwnd, _xl=None))
+
+
+def test_the_hidden_window_of_the_start_screen_is_passed_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Excel opened behind the chat: its start screen's window, hidden by now, is still above the
+    workbook's, and refused wizard_open with "Unspecified error" (25 December 2026). Window 101
+    belongs to another Excel."""
+    _Windows(monkeypatch, {10: False, 101: True, 11: True})
+    xw = _FakeXlwings()
+    xw.apps = _FakeApps(_app_on(10))
+    assert _bridge(xw, auto_launch=False)._attach_active().impl._hwnd == 11
+
+
+def test_a_window_that_answers_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    _Windows(monkeypatch, {10: True, 11: True})
+    xw = _FakeXlwings()
+    xw.apps = _FakeApps(_app_on(10))
+    assert _bridge(xw, auto_launch=False)._attach_active().impl._hwnd == 10
+
+
+def test_an_excel_of_which_no_window_answers_stays_as_it_was(monkeypatch: pytest.MonkeyPatch) -> None:
+    _Windows(monkeypatch, {10: False, 11: False})
+    xw = _FakeXlwings()
+    xw.apps = _FakeApps(_app_on(10))
+    assert _bridge(xw, auto_launch=False)._attach_active().impl._hwnd == 10
+
+
+def test_xlwings_does_not_close_other_excels_when_the_server_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    """xlwings registers a clean-up that kills every Excel without a workbook window it can see."""
+    _xlwindows = pytest.importorskip("xlwings._xlwindows")
+    taken_out: list[Any] = []
+    monkeypatch.setattr(excel.atexit, "unregister", taken_out.append)
+    ExcelBridge(auto_launch=False)._load_xlwings()
+    assert _xlwindows.cleanup in taken_out

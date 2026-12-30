@@ -14,14 +14,16 @@
 
 ```powershell
 pip install modelrisk-mcp
-modelrisk-mcp install        # auto-wires Claude Desktop + Claude Code
+modelrisk-mcp install        # connects every MCP app it finds
 ```
+
+To update an older version, run `pip install --upgrade modelrisk-mcp`: without `--upgrade`, pip leaves it as it is.
 
 `modelrisk-mcp install` detects every installed MCP client, backs up its existing config, and adds the `modelrisk` server entry — preserving any other servers you already have. To undo: `modelrisk-mcp uninstall`.
 
 ## Standalone Windows executable
 
-Download `modelrisk-mcp.exe` from the [latest release](https://github.com/vosesoftware/modelrisk-mcp/releases/latest) and put it anywhere on disk. It bundles Python and every dependency. Point Claude Desktop at it manually (see [docs/claude-desktop.md](claude-desktop.md)) — the `install` CLI is only available with the Python package.
+Download `modelrisk-mcp.exe` from the [latest release](https://github.com/vosesoftware/modelrisk-mcp/releases/latest) and put it anywhere on disk. It bundles Python and every dependency. Then run `.\modelrisk-mcp.exe install` from a terminal in that folder: it connects that exe, at that path, to every MCP app it finds. To do it by hand, see [docs/claude-desktop.md](claude-desktop.md).
 
 ## Zero-install via `uvx`
 
@@ -43,6 +45,6 @@ uv run mcp dev src/modelrisk_mcp/__main__.py   # for the MCP Inspector
 modelrisk-mcp --help
 ```
 
-If you see the transport / port / token options, the entry point is wired correctly. Beyond that, the fastest way to verify the full server works is to point MCP Inspector at it (`uv run mcp dev src/modelrisk_mcp/__main__.py`) and check that `tools/list` returns 50 tools — `list_open_workbooks`, `get_active_workbook`, `audit_model`, `run_simulation`, etc.
+If you see the transport / port / token options, the entry point is wired correctly. Beyond that, the fastest way to verify the full server works is to point MCP Inspector at it (`uv run mcp dev src/modelrisk_mcp/__main__.py`) and check that `tools/list` returns 59 tools (66 where ModelRisk Wizards 1.5.1 or later is installed) — `list_open_workbooks`, `get_active_workbook`, `audit_model`, `run_simulation`, etc.
 
 If `run_simulation` fails with "macro may not be available", make sure Excel was started interactively (taskbar / Start menu / double-click `.xlsx`) *before* the MCP server tried to drive it. The ModelRisk XLL skips part of its initialisation when Excel is launched programmatically; see the **Known caveats** section in the README.

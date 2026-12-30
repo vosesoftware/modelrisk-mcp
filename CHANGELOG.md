@@ -2,7 +2,31 @@
 
 All notable changes to ModelRisk MCP. Follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0] — 2026-12-30
+
+### Added
+
+- **Fill in a ModelRisk wizard from your documents.** Where ModelRisk Wizards 1.5.1 or later is installed on the same PC, the server offers seven more tools, `wizard_*`. You describe the question in your own words. `wizard_list` names the wizard that fits and says why, and the AI fills it in: each value with its source, page and quote. It asks you for what is missing. The wizard is open in Excel meanwhile and shows the values as they are recorded. You check them there and click Generate; no tool does that for you. The [user manual](docs/user-manual.md#filling-in-a-modelrisk-wizard) has a chapter on it.
+- **When two documents give different figures for the same thing, you decide.** The case is not complete until you have chosen.
+- **An item can be left out and put back** without losing its values, to see what the result would be without it.
+- **Three prompts** for the app's menu: `calculate-a-risk`, `poschitat-risk` (the same in Russian) and `fill-in-a-wizard`.
+- **`--profile wizards`** (or `MODELRISK_MCP_PROFILE=wizards`) offers only the wizard tools and none that read or change workbooks. When an HTTP transport listens on an address other than this PC's, the wizard tools come only with this profile, and it then needs a token.
+- **The tests against real Excel are a step before every release.** `scripts/real_excel_tests.py` runs them on a PC and records the run. A release stops when the record is missing or was made with other code.
+
+Without ModelRisk Wizards the server offers the same 59 tools, prompts, resources and texts as before.
+
+### Changed
+
+- **When Excel is closed, the server starts ModelRisk through its own launcher**, as its shortcut does. With ModelRisk's "Start with Excel" switched off, the Vose functions stayed unknown (`#NAME?`) in an Excel that the server had started, so tools that build or simulate failed. Without the launcher, Excel is started as before.
+- PyPI gets a new version only after the standalone exe has been built and has answered.
+
+### Fixed
+
+- **When the server ended, it could close an Excel of the user's.** xlwings force-closes every Excel in which it sees no workbook window: one that shows its start screen, or runs on another desktop. The server takes that step out.
+- **Excel refused every call ("Unspecified error") when the hidden window of its start screen was its topmost one.** The server now uses another window of the same Excel, one that answers.
+- **The documentation promised that `Ctrl+Z` undoes what the server writes. It does not:** Excel records only what the user does, and a change made by another program clears its undo list. `restore_cell` puts back the formula a cell had before.
+- The README and the guides gave three different numbers of tools. There are 59, and seven more with ModelRisk Wizards.
+- The installation guide said that the standalone exe has no `install` command. It has one since 0.4.1.
 
 ## [0.4.5] — 2026-10-13
 

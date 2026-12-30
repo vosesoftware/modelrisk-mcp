@@ -134,6 +134,60 @@ This is the layer where a conversational assistant earns its keep — turning a 
 
 ---
 
+## Filling in a ModelRisk wizard
+
+ModelRisk Wizards is a separate add-in of Vose Software. Each of its wizards asks for the figures of one kind of question, such as a project's budget, an insurance renewal or a reinsurance treaty, and builds the ModelRisk workbook that answers it. With this server an AI app can fill in a wizard with you.
+
+### What you need
+
+- ModelRisk Wizards 1.5.1 or later and the AI app, on the same Windows PC.
+- This server, connected to the app (`modelrisk-mcp install`). Restart the app after you install either of them: the server looks for ModelRisk Wizards when it starts.
+- We test this with Claude Desktop on Windows.
+
+What you give the AI app goes to the company that runs it. Check your organisation's rules before you give it a client's documents.
+
+### How it goes
+
+1. **Ask your question** in your own words, and attach your documents if you have any. You need not name a wizard.
+
+   > Our project budget for next year is 4 million. Will we stay within it, and how much reserve should we set aside?
+
+2. **The AI names the wizard** it will fill in and says why. If no wizard fits, it tells you so.
+3. **The wizard opens in Excel** beside the conversation. Its fields fill in as values are recorded, and they are locked while the AI is at work. To take over, click **I'll go on myself** in the wizard; **Let the AI assistant go on** hands it back.
+4. **The AI records what your documents say.** Each value keeps its source, the place in it and the quote. The figure is sent as it is written, and the program does the converting.
+5. **It asks you for what is missing.** It does not choose a figure for you. When two documents give different figures for the same thing, you see them all and decide.
+6. **You see a review:** what is still open, what was assumed and, for wizards that give one, a first estimate.
+7. **You check the values in the wizard and click Generate.** Then you run the simulation. The results are in the workbook, not in the conversation.
+
+The case is saved as a file in `Documents\ModelRisk Wizards\Cases`, so you can go on with it another day.
+
+### The seven tools
+
+| Tool | What it does | Writes to the case |
+|---|---|---|
+| `wizard_list` | Takes your question and names the wizard that fits, with the reason and the runners-up. Without a question it lists all the wizards. | No |
+| `wizard_start` | Starts a case for a wizard, or goes on with a saved one. | Yes |
+| `wizard_open` | Opens the wizard in Excel: right after the start for you to watch, and at the end to hand it over to you. | Yes |
+| `wizard_add_source` | Registers a document, or the conversation, as a source of values. | Yes |
+| `wizard_put` | Records values with their sources; adds items, takes them out, or leaves them out for a comparison. A short table can come in as text. For a longer one, the wizard asks you to choose the file. | Yes, and it can replace what was recorded |
+| `wizard_next` | Says which questions are still open. | No |
+| `wizard_review` | Shows the values, assumptions and open points, and a first estimate where the wizard gives one. | No |
+
+No tool clicks Generate. The questions, limits and checks belong to ModelRisk Wizards. This server only passes the calls on, so the tools always fit the version you have installed.
+
+### When it doesn't go as described
+
+- **There are no `wizard_*` tools.** ModelRisk Wizards isn't installed on this PC, its version is too old, or the app hasn't been restarted since.
+- **The AI starts a calculation of its own.** Stop it and write: "Work it out in ModelRisk Wizards." You can also start from the prompt **Calculate a risk in a ModelRisk wizard** in the app's menu.
+- **"Excel is busy."** A cell is being edited, or a dialog or another wizard is open. Close it and ask the AI to open the wizard again.
+- **"It may be an older version."** Excel still has an older ModelRisk Wizards loaded. Close Excel and open the case again.
+
+### Only the wizard tools
+
+By default the server offers the wizard tools beside its 59 others. With `--profile wizards` it offers the seven alone, and nothing that reads or changes a workbook. `modelrisk-mcp install` doesn't set this: add `"args": ["--profile", "wizards"]` to the server's entry in the app's settings file by hand. With this profile the tools are there even when ModelRisk Wizards is missing, and each call says what to install.
+
+---
+
 ## A realistic workflow
 
 You're estimating the cost overrun risk on a $40M construction project. You have a baseline budget in Excel and historical data on past projects' overruns.
@@ -174,7 +228,7 @@ Out comes a multi-sheet Excel report and a Markdown brief. The whole sequence to
 
 **Methodology-grounded.** Distribution selection follows the Vose methodology guide (8 core principles, fetchable as `modelrisk://methodology`). Fits default to `uncertainty=TRUE`. Risk events use the bimodal `VoseRiskEvent` wrapper, not the wrong-but-common `p × impact` shortcut. The audit rule set encodes the mistakes Vose practitioners have seen across decades of consulting.
 
-**Safe by default.** Every building tool defaults to `dry_run=True` — Claude previews before committing. Every write lands in Excel's undo stack. Bulk writes >50 cells require explicit confirmation. The writer mutex prevents two MCP clients from racing. Every commit gets logged to a JSONL audit trail with before/after formulas. The `restore_cell` tool can revert a change even after Excel's undo stack has been cleared.
+**Safe by default.** Every building tool defaults to `dry_run=True` — Claude previews before committing. Bulk writes >50 cells require explicit confirmation. The writer mutex prevents two MCP clients from racing. Every commit gets logged to a JSONL audit trail with before/after formulas. The `restore_cell` tool puts back what a cell held before; Excel's `Ctrl+Z` does not undo the server's writes.
 
 **Excel stays the model.** No re-platforming, no shadow tooling. The workbook IS the model — versionable in Git, openable by anyone with Excel + ModelRisk, reproducible by re-running the same `run_simulation` call. You don't trade away your existing infrastructure to get LLM-driven Monte Carlo.
 
@@ -184,7 +238,7 @@ Out comes a multi-sheet Excel report and a Markdown brief. The whole sequence to
 
 - **Doesn't pick the risk for you.** Claude can suggest distribution families based on the data and the cell label, but you still own the model. The server enforces *methodology*; it doesn't replace *judgment*.
 - **Doesn't run on Mac or Linux.** ModelRisk is Windows-only, so the server is too. Excel for Mac doesn't have ModelRisk available.
-- **Doesn't replace ModelRisk's UI for everything.** ModelRisk has GUI flows for cross-section fitting, Bayesian network design, custom-distribution authoring that aren't exposed via MCP yet. The 50 tools cover the typical model-build → simulate → interpret loop; advanced flows still happen in the ribbon.
+- **Doesn't replace ModelRisk's UI for everything.** ModelRisk has GUI flows for cross-section fitting, Bayesian network design, custom-distribution authoring that aren't exposed via MCP yet. The 59 tools cover the typical model-build → simulate → interpret loop; advanced flows still happen in the ribbon.
 - **Doesn't bypass ModelRisk licensing.** You need ModelRisk installed and licensed. The MCP server is a bridge, not a clone.
 
 ---

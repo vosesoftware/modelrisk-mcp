@@ -46,7 +46,7 @@ To undo: `modelrisk-mcp uninstall`. To register a second instance under a differ
 
 ### Option B — Standalone `.exe`
 
-Download `modelrisk-mcp.exe` from the [latest release](https://github.com/vosesoftware/modelrisk-mcp/releases/latest) — no Python required. Add this entry under `mcpServers` using the absolute path:
+Download `modelrisk-mcp.exe` from the [latest release](https://github.com/vosesoftware/modelrisk-mcp/releases/latest) — no Python required. Run `.\modelrisk-mcp.exe install` in its folder, or add this entry under `mcpServers` by hand, using the absolute path:
 
 ```json
 {
@@ -98,6 +98,8 @@ Open a workbook in Excel that has at least one Vose function in it (any `=VoseNo
 
 Claude will call `get_active_workbook`, `list_modelrisk_inputs`, and `list_modelrisk_outputs`, and report the results.
 
+With ModelRisk Wizards 1.5.1 or later on the same PC, Claude can also fill in a wizard with you: see [Filling in a ModelRisk wizard](user-manual.md#filling-in-a-modelrisk-wizard).
+
 ## Troubleshooting
 
 | Symptom | Cause |
@@ -105,6 +107,7 @@ Claude will call `get_active_workbook`, `list_modelrisk_inputs`, and `list_model
 | Tools don't appear in Claude after restart | Config syntax error or wrong path. Open the file in VS Code; it'll flag JSON issues. |
 | `ExcelNotRunningError` | Excel isn't open. Launch Excel before invoking ModelRisk tools. |
 | `ModelRiskNotLoadedError` | The ModelRisk add-in isn't loaded in Excel. In Excel, go to *File → Options → Add-ins* and confirm ModelRisk is enabled. |
+| There are no `wizard_*` tools | ModelRisk Wizards isn't installed on this PC, its version is too old, or Claude hasn't been restarted since. |
 | Tools appear but every call hangs | An older MCP server instance may still hold the writer mutex. Quit Claude Desktop and any other MCP client, then retry. |
 
 ## What the server does NOT do

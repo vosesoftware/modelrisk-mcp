@@ -3,17 +3,17 @@
 Ran at 2026-05-20T13:03:39.886576+00:00.
 Python bitness: 64-bit.
 
-**DLL located** at `C:\Users\timou\source\repos\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x64\MRService.dll`.
+**DLL located** at `C:\source\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x64\MRService.dll`.
 
 DLL loaded and signatures configured.
 
 Single-key activation: OK (MRLIB_SetOfflineActivationKey).
 
 ## Phase B test: open .xlsx headlessly
-**NOT VIABLE** — `C:\Users\timou\source\repos\ModelRisk\Documentation\ModelRiskHelp\contents\Models\First Simple Model Stage 1 Complete.xlsx` → MRLIB_OpenSimulationModel returned FALSE
+**NOT VIABLE** — `C:\source\ModelRisk\Documentation\ModelRiskHelp\contents\Models\First Simple Model Stage 1 Complete.xlsx` → MRLIB_OpenSimulationModel returned FALSE
 
 ## Read-path test: open .vmrs results
-**VIABLE** — `C:\Users\timou\source\repos\ModelRisk\ModelRisk_Project\ModelRisk\Book1_2.vmrs` → model_ptr=1678976156096, GetModelDataLength(sim=0)=1000
+**VIABLE** — `C:\source\ModelRisk\ModelRisk_Project\ModelRisk\Book1_2.vmrs` → model_ptr=1678976156096, GetModelDataLength(sim=0)=1000
 
 ## Disposition
 

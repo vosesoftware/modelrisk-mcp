@@ -25,6 +25,24 @@ def read_only_active(settings: "Settings | None" = None) -> bool:
     return os.environ.get("MODELRISK_MCP_READ_ONLY", "").strip().lower() in _TRUTHY
 
 
+PROFILE_VARIABLE = "MODELRISK_MCP_PROFILE"
+PROFILES = ("default", "wizards")
+
+
+# True once the server is about to listen on an address other than this PC's (`__main__` sets it
+# before the tools register). The wizard tools are then offered in the `wizards` profile only.
+on_a_network = False
+
+
+def wizards_only() -> bool:
+    """True in the `wizards` profile: only the seven wizard tools and their prompt are offered, so
+    that nothing on the server can build a model or read a workbook past the wizard.
+
+    Read when the tools register, which is why `--profile` sets the variable before the server is
+    imported."""
+    return os.environ.get(PROFILE_VARIABLE, "").strip().lower() == "wizards"
+
+
 @dataclass(frozen=True)
 class Settings:
     read_only: bool = False

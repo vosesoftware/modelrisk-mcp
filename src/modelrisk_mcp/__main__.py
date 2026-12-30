@@ -26,11 +26,12 @@ import os
 import sys
 from typing import Literal, cast
 
-from modelrisk_mcp import selfpipe_guard
-from modelrisk_mcp.server import mcp
+from modelrisk_mcp import config, selfpipe_guard, wizards_helper
+from modelrisk_mcp.config import PROFILE_VARIABLE, PROFILES, wizards_only
 
 Transport = Literal["stdio", "streamable-http", "sse"]
 _VALID_TRANSPORTS: tuple[Transport, ...] = ("stdio", "streamable-http", "sse")
+_THIS_PC = ("127.0.0.1", "localhost", "::1")
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -98,10 +99,24 @@ def _build_parser() -> argparse.ArgumentParser:
             "MODELRISK_MCP_READ_ONLY=1."
         ),
     )
+    p.add_argument(
+        "--profile",
+        choices=PROFILES,
+        default=None,
+        help=(
+            "'wizards' offers only the seven wizard_* tools, which fill in a "
+            "wizard of ModelRisk Wizards, and none that read or change "
+            "workbooks. 'default' offers everything. Equivalent to setting "
+            "MODELRISK_MCP_PROFILE."
+        ),
+    )
     return p
 
 
 def _run_stdio() -> None:
+    # Imported here and not above: which tools register depends on --profile.
+    from modelrisk_mcp.server import mcp
+
     mcp.run(transport="stdio")
 
 
@@ -113,6 +128,15 @@ def _run_http(
     mount_path: str | None,
     token: str | None,
 ) -> None:
+    effective_token = token or os.environ.get("MODELRISK_MCP_TOKEN")
+    if host not in _THIS_PC:
+        # Set before the server is imported below: the default profile then leaves the wizard tools out.
+        config.on_a_network = True
+        if wizards_only() and not effective_token:
+            raise SystemExit(
+                f"--profile wizards on --host {host} needs an access token: "
+                "set --token or MODELRISK_MCP_TOKEN."
+            )
     try:
         import uvicorn
     except ImportError as exc:  # pragma: no cover — dependency is declared
@@ -122,6 +146,7 @@ def _run_http(
         ) from exc
 
     from modelrisk_mcp.http_auth import build_auth_middleware
+    from modelrisk_mcp.server import mcp
 
     # mcp 2.0 renamed the path kwargs (1.x `mount_path` is gone) and
     # added Host-header validation configured via `host` — pass the
@@ -133,7 +158,6 @@ def _run_http(
     else:
         app = mcp.sse_app(sse_path=mount_path or "/sse", host=host)
 
-    effective_token = token or os.environ.get("MODELRISK_MCP_TOKEN")
     if effective_token:
         app.add_middleware(build_auth_middleware(effective_token))
     elif host != "127.0.0.1":
@@ -185,9 +209,9 @@ def main(argv: list[str] | None = None) -> None:
         # The enforcement layer (ExcelBridge._ensure_writable) checks
         # this env var at call time, so setting it here covers every
         # transport and entry path.
-        import os
-
         os.environ["MODELRISK_MCP_READ_ONLY"] = "1"
+    if args.profile is not None:
+        os.environ[PROFILE_VARIABLE] = args.profile
     if args.transport == "stdio":
         _run_stdio()
     else:
@@ -284,6 +308,8 @@ def _run_install(mode: Literal["install", "uninstall"], argv: list[str]) -> None
     if mode == "install":
         print()
         print("Restart the apps above to pick up the new server.")
+        if wizards_helper.offered():
+            print('Then ask your question and add: "Work it out in ModelRisk Wizards."')
     raise SystemExit(exit_code)
 
 

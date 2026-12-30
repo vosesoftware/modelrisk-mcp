@@ -34,8 +34,8 @@ DLL_CANDIDATES: tuple[str, ...] = (
     r"C:\Program Files\Vose Software\ModelRisk\MRService.dll",
     r"C:\Program Files (x86)\Vose Software\ModelRisk\MRService.dll",
     # Repo-local SDK location
-    r"C:\Users\timou\source\repos\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x64\MRService.dll",
-    r"C:\Users\timou\source\repos\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x86\MRService.dll",
+    r"C:\source\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x64\MRService.dll",
+    r"C:\source\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x86\MRService.dll",
 )
 
 OUT_PATH = Path(__file__).resolve().parent.parent / "docs" / "mrservice-spike.md"
@@ -108,7 +108,7 @@ def _find_recent_vmrs() -> str | None:
     bases = [
         Path.home() / "Documents",
         Path.home() / "Desktop",
-        Path("C:/Users/timou/source/repos/ModelRisk/ModelRisk_Project/ModelRisk"),
+        Path("C:/source/ModelRisk/ModelRisk_Project/ModelRisk"),
     ]
     candidates: list[Path] = []
     for base in bases:

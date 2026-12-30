@@ -23,14 +23,21 @@ Design notes:
 
 from __future__ import annotations
 
+import atexit
+import json
 import os
+import subprocess
+import time
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 from modelrisk_mcp.errors import (
     CellReferenceError,
     ExcelNotRunningError,
+    ModelRiskMCPError,
     WorkbookNotFoundError,
 )
 from modelrisk_mcp.schemas.workbook import (
@@ -39,6 +46,195 @@ from modelrisk_mcp.schemas.workbook import (
     RangeInfo,
     WorkbookInfo,
 )
+
+# What Excel answers while it takes no calls: a cell is being edited, or a dialog or a wizard is open.
+_REFUSED = (-2147418111, -2147417846, -2146777998)
+
+
+def _refused(exc: Exception) -> bool:
+    info = getattr(exc, "excepinfo", None)
+    return (
+        getattr(exc, "hresult", None) in _REFUSED
+        or bool(info and len(info) > 5 and info[5] in _REFUSED)
+        or type(exc).__name__ == "ExcelBusyError"
+    )
+
+
+@contextmanager
+def _few_attempts(count: int = 20) -> Iterator[None]:
+    """xlwings repeats a call that Excel refuses, without end, so the caller would wait until the
+    user closes the dialog. Within this block it gives up."""
+    try:
+        from xlwings import _xlwindows
+    except ImportError:  # not on Windows
+        yield
+        return
+    before = _xlwindows.N_COM_ATTEMPTS
+    _xlwindows.N_COM_ATTEMPTS = count
+    try:
+        yield
+    finally:
+        _xlwindows.N_COM_ATTEMPTS = before
+
+
+def _excel_without_workbook() -> Any | None:
+    """A running Excel from COM's Running Object Table. xlwings finds an Excel by a workbook
+    window, so it does not see one that shows its start screen."""
+    try:
+        import win32com.client
+
+        return win32com.client.GetActiveObject("Excel.Application")
+    except Exception:
+        return None
+
+
+class _BehindTheUsersWindow:
+    """Keeps an Excel that starts now under the window the user is in.
+
+    The user is typing to their assistant when it opens a wizard, and an Excel that starts comes up
+    over the conversation. Its windows go under the window that was in front; nothing is moved,
+    resized or activated. If Excel took the keyboard, that goes back first; where Windows does not
+    allow it, Excel stays in view, so that nobody types into a window they cannot see. An Excel that
+    comes to the front a second time was brought there by the user and is left alone, and so is one
+    that shows a dialog."""
+
+    excel_class = "XLMAIN"
+
+    def __init__(self) -> None:
+        self._front = 0
+        self._before: set[int] = set()
+        self._given_back = False  # tried once
+        try:
+            import win32con
+            import win32gui
+
+            front = win32gui.GetForegroundWindow()
+            always_on_top = win32gui.GetWindowLong(front, win32con.GWL_EXSTYLE) & win32con.WS_EX_TOPMOST
+            # an always-on-top window stays above Excel by itself, and under the desktop Excel would vanish
+            if front and not always_on_top and win32gui.GetClassName(front) not in ("Progman", "WorkerW"):
+                self._before = set(self._excels())
+                self._front = front
+        except Exception:  # not on Windows, or nothing is in front
+            pass
+
+    def _excels(self) -> list[int]:
+        import win32gui
+
+        windows: list[int] = []
+
+        def seen(window: int, _: Any) -> bool:
+            windows.append(window)
+            return True
+
+        win32gui.EnumWindows(seen, None)  # from the top down
+        return [h for h in windows if h == self._front or win32gui.GetClassName(h) == self.excel_class]
+
+    def keep(self) -> None:
+        """Once more, for the windows that Excel has opened or raised meanwhile."""
+        if not self._front:
+            return
+        try:
+            import win32con
+            import win32gui
+
+            windows = self._excels()
+            if self._front not in windows:  # the user has closed it
+                self._front = 0
+                return
+            new = [h for h in windows if h != self._front and h not in self._before]
+            active = win32gui.GetForegroundWindow()
+            if active in new:
+                if self._given_back:
+                    self._front = 0
+                    return
+                self._given_back = True
+                try:
+                    win32gui.SetForegroundWindow(self._front)
+                except Exception:  # Windows does not let this process
+                    pass
+                if win32gui.GetForegroundWindow() == active:
+                    return
+                windows = self._excels()
+            over = [h for h in windows[: windows.index(self._front)] if h in new]
+            for h in reversed(over):  # the last one put there is the highest: their order stays
+                if win32gui.IsWindowVisible(h) and win32gui.IsWindowEnabled(h):
+                    win32gui.SetWindowPos(
+                        h, self._front, 0, 0, 0, 0,
+                        win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE | win32con.SWP_ASYNCWINDOWPOS,
+                    )
+        except Exception:  # a window has gone meanwhile
+            pass
+
+
+def _leave_other_excels_running() -> None:
+    """When its process ends, xlwings force-closes ("taskkill /F") every Excel in which it sees no
+    workbook window: one that shows its start screen, or runs on another desktop. We never own the
+    user's Excel, so take that step out."""
+    try:
+        from xlwings import _xlwindows
+    except ImportError:  # not on Windows
+        return
+    atexit.unregister(_xlwindows.cleanup)
+
+
+def _on_a_window_that_answers(app: Any) -> Any:
+    """xlwings reaches an Excel through its topmost window with a grid. Excel keeps the window of its
+    start screen, hidden, after the first workbook opened, and that grid refuses every call
+    ("Unspecified error"). When it is the topmost one, as with an Excel that opened behind the
+    user's chat, use another window of the same Excel."""
+    try:
+        import win32gui
+        import win32process
+        from xlwings import _xlwindows
+
+        answers: Any = _xlwindows.is_hwnd_xl_app
+        hwnd = app.impl._hwnd
+        if app.impl._xl is not None or not isinstance(hwnd, int) or answers(hwnd):
+            return app
+        windows: list[int] = []
+
+        def seen(window: int, _: Any) -> bool:
+            windows.append(window)
+            return True
+
+        win32gui.EnumWindows(seen, None)
+        pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+        for other in windows:
+            if (
+                win32gui.GetClassName(other) == "XLMAIN"
+                and win32process.GetWindowThreadProcessId(other)[1] == pid
+                and answers(other)
+            ):
+                app.impl._hwnd = other
+                break
+    except Exception:  # not on Windows, or the window has gone meanwhile
+        pass
+    return app
+
+
+def _registered_modelrisk() -> Path | None:
+    """The folder of the ModelRisk that is registered in Windows: with two installed, the one Excel uses."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"ModelRisk\CLSID") as key:
+            clsid = winreg.QueryValueEx(key, "")[0]
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"CLSID\{clsid}\InprocServer32") as key:
+            return Path(os.path.expandvars(str(winreg.QueryValueEx(key, "")[0]).strip('"'))).parent
+    except (ImportError, OSError):
+        return None
+
+
+def _modelrisk_launcher() -> Path | None:
+    """The program behind ModelRisk's shortcut."""
+    folders = [_registered_modelrisk()]
+    for env in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"):
+        if base := os.environ.get(env):
+            folders += [Path(base) / "Vose Software" / "ModelRisk", Path(base) / "ModelRisk"]
+    for folder in folders:
+        if folder and (folder / "ModelRisk.exe").is_file():
+            return folder / "ModelRisk.exe"
+    return None
 
 
 class ExcelBridge:
@@ -81,6 +277,7 @@ class ExcelBridge:
                 raise ExcelNotRunningError(
                     "xlwings is not installed; ExcelBridge cannot operate."
                 ) from exc
+            _leave_other_excels_running()
             self._xlwings = xw
 
     def _attach_active(self) -> Any | None:
@@ -110,9 +307,10 @@ class ExcelBridge:
                 if _instance_probe_live(app):
                     return app
         try:
-            return self._xlwings.apps.active
+            active = self._xlwings.apps.active
         except Exception:
             return None
+        return None if active is None else _on_a_window_that_answers(active)
 
     def attachable_instances(self) -> list[dict[str, Any]]:
         """Enumerate running Excel instances with their PID and whether
@@ -1021,6 +1219,105 @@ class ExcelBridge:
         except Exception:
             return False, None
 
+    def open_wizard(
+        self, command: str, arguments: list[str], xll: Path | None, patience: float = 5.0
+    ) -> None:
+        """Run a command of Wizards.xll that opens a wizard on a case file.
+
+        The command answers at once with one line of JSON and the window comes up after it, so
+        this never waits for the user. An Excel that was started without its add-ins gets
+        Wizards.xll loaded first. An Excel that takes no calls is asked again for `patience`
+        seconds. Raises with the reason when the wizard did not open."""
+        with _few_attempts():
+            self._start_through_launcher(behind=True)
+            give_up = time.monotonic() + patience
+            while True:
+                try:
+                    said = self._run_or_load(command, arguments, xll)
+                    break
+                except Exception as exc:
+                    if not _refused(exc):
+                        raise
+                    if time.monotonic() >= give_up:
+                        raise ModelRiskMCPError(
+                            "Excel is busy: a cell is being edited, or a dialog or a wizard is open."
+                        ) from exc
+                    time.sleep(0.5)
+        # Excel answers with an error number when it knows the name but could not run it.
+        try:
+            answer = json.loads(said) if isinstance(said, str) else None
+        except ValueError:
+            answer = None
+        if not isinstance(answer, dict) or answer.get("ok") is not True:
+            errors = (answer.get("errors") if isinstance(answer, dict) else None) or [{}]
+            raise ModelRiskMCPError(str(errors[0].get("message") or "Excel did not open the wizard."))
+
+    def _start_through_launcher(self, patience: float = 45.0, behind: bool = False) -> None:
+        """When no Excel is there, start ModelRisk the way its shortcut does.
+
+        The wizard's workbook needs ModelRisk's functions. With ModelRisk's "Start with Excel"
+        off, ModelRisk.xll does nothing in an Excel that was started any other way, even after
+        RegisterXLL. The launcher's Excel has no workbook yet, so it gets one here, for xlwings to
+        find it. Without a launcher `connect` starts Excel as before. With `behind` an Excel that is
+        started here stays under the window the user is in."""
+        if not self._auto_launch or self._app is not None:
+            return
+        self._load_xlwings()
+        if self._attach_active() is not None:
+            return
+        give_up = time.monotonic() + patience
+        excel = _excel_without_workbook()
+        order: _BehindTheUsersWindow | None = None
+        if excel is None:
+            launcher = _modelrisk_launcher()
+            if launcher is None:
+                return
+            quiet = subprocess.DEVNULL
+            order = _BehindTheUsersWindow() if behind else None
+            try:
+                subprocess.Popen(
+                    [str(launcher)], cwd=launcher.parent, stdin=quiet, stdout=quiet, stderr=quiet
+                )
+            except OSError:  # as without a launcher
+                return
+            while (excel := _excel_without_workbook()) is None:
+                if order is not None:
+                    order.keep()
+                if time.monotonic() >= give_up:
+                    raise ModelRiskMCPError("ModelRisk was started, but its Excel does not answer yet.")
+                time.sleep(0.5)
+        while True:
+            if order is not None:
+                order.keep()
+            try:
+                if excel.Workbooks.Count == 0:
+                    excel.Workbooks.Add()
+                if order is not None:  # the workbook has a window of its own
+                    order.keep()
+                return
+            except Exception as exc:
+                if not _refused(exc) or time.monotonic() >= give_up:
+                    raise ModelRiskMCPError("Excel is there, but it takes no calls yet.") from exc
+                time.sleep(0.5)
+
+    def _run_or_load(self, command: str, arguments: list[str], xll: Path | None) -> Any:
+        app = self._ensure().api
+        try:
+            return app.Run(command, *arguments)
+        except Exception as exc:
+            if _refused(exc) or xll is None or not xll.is_file() or not app.RegisterXLL(str(xll)):
+                raise
+        try:
+            return app.Run(command, *arguments)
+        except Exception as exc:
+            if _refused(exc):
+                raise
+            # Excel keeps the first add-in of a name: with an older Wizards.xll loaded it takes no other.
+            raise ModelRiskMCPError(
+                "The Wizards add-in in this Excel does not know this command; it may be an older "
+                "version. Close Excel and open the case again."
+            ) from exc
+
     def register_xll(self, path: str) -> bool:
         """`Application.RegisterXLL(path)` — re-runs the XLL's
         `xlAutoOpen`, which is what actually wires up its commands and
@@ -1061,24 +1358,31 @@ class ExcelBridge:
         return done
 
     def launch_modelrisk(self) -> bool:
-        """Start a fresh, attachable Excel and load the ModelRisk add-in
-        into it. Returns True if Excel is up and attachable afterwards.
+        """Start an attachable Excel with ModelRisk in it. Returns True
+        if Excel is up and attachable afterwards.
 
-        Why `xw.App(add_book=True)` rather than Vose's `modelrisk.exe`
-        launcher: verified on a real install, `modelrisk.exe` opens
-        Excel on the Start screen with NO workbook — and a workbook-less
-        Excel is absent from the COM Running Object Table, so it can
-        never be attached to (`xw.apps.count` stays 0). Adding a blank
-        workbook makes the instance attachable immediately.
+        First choice is ModelRisk's own launcher, as its shortcut does
+        (`_start_through_launcher`). With "Start with Excel" off it is
+        the only way that works: ModelRisk.xll does nothing in an Excel
+        started otherwise, and Vose functions stay `#NAME?` even after
+        RegisterXLL.
 
-        The trade-off is that an Excel started this way skips the XLL's
-        `xlAutoOpen` (bug #29), so the add-in isn't auto-loaded. We then
-        register the ModelRisk XLL from disk to bring it live — the same
-        step the activation ladder uses, confirmed to make Vose
-        functions resolve against a real ModelRisk install."""
+        Without a launcher, Excel is started with `xw.App(add_book=True)`.
+        Such an Excel skips the XLL's `xlAutoOpen` (bug #29), so the
+        ModelRisk XLL is then registered from disk, the same step the
+        activation ladder uses."""
         self._load_xlwings()
         if self._xlwings is None:
             return False
+        self._start_through_launcher()
+        app = self._attach_active()
+        give_up = time.monotonic() + 5
+        while app is None and _excel_without_workbook() is not None and time.monotonic() < give_up:
+            time.sleep(0.25)  # xlwings sees that Excel once its workbook window is up
+            app = self._attach_active()
+        if app is not None:
+            self._app = app
+            return True
         try:
             app = self._xlwings.App(visible=self._visible, add_book=True)
         except Exception:
@@ -1109,7 +1413,7 @@ class ExcelBridge:
         for env in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"):
             base = os.environ.get(env)
             if base:
-                roots.append(Path(base) / "Vose Software")
+                roots += [Path(base) / "Vose Software", Path(base) / "ModelRisk"]
         found: list[str] = []
         seen: set[str] = set()
         for root in roots:
@@ -1313,7 +1617,7 @@ def _instance_probe_live(app: Any) -> bool:
     -2146826259 for #NAME?), which `_coerce_error_value` classifies.
     Bools are excluded (COM sometimes coerces oddly)."""
     try:
-        result = app.api.Evaluate("VosePoisson(5)")
+        result = _on_a_window_that_answers(app).api.Evaluate("VosePoisson(5)")
     except Exception:
         return False
     if isinstance(result, bool) or not isinstance(result, (int, float)):

@@ -172,16 +172,15 @@ A piece of data the server exposes for the client to fetch by URI. ModelRisk MCP
 
 ### Safety mechanisms
 
-The nine layered protections that make the server safe to use on a real workbook (spec §11):
+The eight layered protections that make the server safe to use on a real workbook (spec §11):
 1. `dry_run=True` default
-2. Excel undo stack always works
+2. `restore_cell` from the audit log (Excel's `Ctrl+Z` does not undo the server's writes)
 3. Bulk-write guard (`confirm_bulk=True` required for >50 cells)
 4. No automatic saves
 5. No overwriting non-Vose formulas
 6. JSONL audit log of every write
 7. `--read-only` mode disables all building tools
 8. Single-writer mutex (two MCP servers can't drive the same Excel)
-9. `restore_cell` from the audit log (recovery even after Excel's undo is gone)
 
 ### Tool (MCP)
 

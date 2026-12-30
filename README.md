@@ -8,7 +8,7 @@ Use it with Claude Desktop, Claude Code, Cursor, Zed, or any MCP-compliant clien
 
 > ModelRisk MCP is an open MCP server on the standard Anthropic Model Context Protocol. No proprietary layer, no lock-in. The 1417-entry function catalogue, the Vose methodology principles, and the audit rule set are all included in the package — and editable.
 
-**Stable: `0.4.5`** — on the mcp 2.0 SDK; the server starts ModelRisk itself when no Excel is running (auto-launch + add-in activation); programmatic simulation via `run_simulation` (XLL command surface, no fragile COM dispatch); `.vmrs` results read via the official ModelRisk SDK, with an automatic in-session fallback when MRService.dll is absent; activation ships bundled so no environment configuration is required. 59 tools across reading, building, fitting, simulation, scenario-sweep, restore, charting, audit, **a quantitative analysis & decision layer** (distribution calculator, tail risk, fit-and-rank, fast aggregates, correlation matrix, copula & time-series fitting, distribution comparison, backtest, uncertainty decomposition, reverse stress test), and workflow surfaces.
+**Stable: `0.5.0`** — on the mcp 2.0 SDK; the server starts ModelRisk itself when no Excel is running (auto-launch + add-in activation); programmatic simulation via `run_simulation` (XLL command surface, no fragile COM dispatch); `.vmrs` results read via the official ModelRisk SDK, with an automatic in-session fallback when MRService.dll is absent; activation ships bundled so no environment configuration is required. 59 tools across reading, building, fitting, simulation, scenario-sweep, restore, charting, audit, **a quantitative analysis & decision layer** (distribution calculator, tail risk, fit-and-rank, fast aggregates, correlation matrix, copula & time-series fitting, distribution comparison, backtest, uncertainty decomposition, reverse stress test), and workflow surfaces. Where ModelRisk Wizards is installed, seven more tools [fill in its wizards](#filling-in-a-modelrisk-wizard).
 
 ---
 
@@ -32,7 +32,7 @@ It is built on five deliberate principles:
 2. **Methodology-grounded, not just mechanically capable.** The server is opinionated about *correct* practice. Fits default to `uncertainty=TRUE`; risk events use the bimodal `VoseRiskEvent`; the 13-rule audit encodes the mistakes Vose practitioners have seen across decades of consulting. It won't just do what you ask — it'll steer you toward what's right.
 3. **Local-only, no telemetry.** Everything runs on your machine against your Excel and your ModelRisk install. No data leaves your computer; the activation key is bundled and offline.
 4. **Excel stays the model.** No re-platforming, no shadow tooling. The workbook *is* the model — versionable in Git, openable by anyone with Excel + ModelRisk, reproducible by re-running one tool call.
-5. **Safe by design.** Every write previews first (`dry_run=True`), lands in Excel's undo stack, and is logged. The server can modify your workbook — and does so under nine layered safeguards (see [Safety by design](#safety-by-design)).
+5. **Safe by design.** Every write previews first (`dry_run=True`) and is logged, so that it can be taken back. The server can modify your workbook — and does so under eight layered safeguards (see [Safety by design](#safety-by-design)).
 
 The goal is simple: make defensible, quantitative risk analysis something you reach for by default — because it's now no harder than asking.
 
@@ -96,6 +96,8 @@ pip install modelrisk-mcp
 modelrisk-mcp install      # adds the server to every MCP app it finds
 ```
 
+`pip install` leaves an older version as it is. To update one, run `pip install --upgrade modelrisk-mcp` and restart the apps.
+
 Then **restart the apps it lists**. `modelrisk-mcp install` finds Claude Desktop (including the Microsoft Store build), Claude Code, Cursor, VS Code, Windsurf, Gemini CLI and LM Studio, backs up each settings file and adds the server beside anything already there. `modelrisk-mcp status` shows where each app stands; `--client cursor` (repeatable) limits install or uninstall to the apps you name. (Excel + a licensed ModelRisk add-in are still required — that's the product itself.)
 
 ### One-click `.mcpb` (Claude Desktop Extension)
@@ -121,7 +123,7 @@ uv run python -m modelrisk_mcp     # speaks MCP over stdio
 
 ### Standalone `.exe`
 
-Download `modelrisk-mcp.exe` from [Releases](https://github.com/vosesoftware/modelrisk-mcp/releases/latest), drop it where you want to keep it, then run `.\modelrisk-mcp.exe install` from a terminal in that folder. It registers that exe, at that path, with Claude Desktop and Claude Code (0.4.1 and later; older exes wrote an entry that could not start). To wire it by hand instead, see [docs/claude-desktop.md](docs/claude-desktop.md).
+Download `modelrisk-mcp.exe` from [Releases](https://github.com/vosesoftware/modelrisk-mcp/releases/latest), drop it where you want to keep it, then run `.\modelrisk-mcp.exe install` from a terminal in that folder. It registers that exe, at that path, with every MCP app it finds (0.4.1 and later; older exes wrote an entry that could not start). To wire it by hand instead, see [docs/claude-desktop.md](docs/claude-desktop.md).
 
 ---
 
@@ -250,28 +252,59 @@ to type to Claude, step by step. Start with `00_START_HERE.xlsx`.
 
 ## Safety by design
 
-The server can both read *and* modify your workbook — that's the central differentiator. We make that safe with nine layered mechanisms (spec §11):
+The server can both read *and* modify your workbook — that's the central differentiator. We make that safe with eight layered mechanisms (spec §11):
 
 1. **`dry_run=True` is the default** on every building tool. Claude must explicitly pass `dry_run=False` to commit. Previewing comes free; a forgotten flag becomes a preview, never an overwrite.
-2. **Every write lands in Excel's native undo stack.** `Ctrl+Z` works exactly as you'd expect.
+2. **Restore from the audit log.** The `restore_cell` tool puts back the formula a cell had before the server wrote to it. Excel's own `Ctrl+Z` cannot: Excel does not record changes made by other programs, and such a change also clears its undo list.
 3. **Bulk-write guard.** Tools writing >50 cells in one call require explicit `confirm_bulk=True`. Time-series and copula tools — which write contiguous ranges by design — are exempt.
 4. **No automatic saves.** The server never calls `Workbook.Save()`. You control `Ctrl+S`.
 5. **No overwriting non-Vose formulas.** A formula-tokenised detector (not a substring check) refuses to overwrite a cell whose existing formula uses non-Vose functions. The one tool explicitly allowed to do this is `replace_constant_with_distribution`, by design.
 6. **Audit log** of every write in `%LOCALAPPDATA%\VoseSoftware\modelrisk-mcp\writes.log` — timestamp, cell, before/after formulas, before value. JSONL, append-only.
 7. **Read-only mode.** Launch with `--read-only` to disable every building/simulation tool.
 8. **Single-writer mutex.** Two MCP server instances can't drive the same Excel concurrently — the second instance raises `ConcurrentWriterError` on any building tool call.
-9. **Restore from audit log.** The `restore_cell` tool reads writes.log and rewrites the pre-write formula — even after Excel's undo stack has been cleared.
 
 ---
 
 ## What's inside
 
-- **57 tools** — 12 reading, 14 building (incl. `create_aggregate` for FFT / Panjer / MC frequency-severity methods), 5 simulation (incl. `run_simulation`, `run_scenarios`, `get_samples`, `restore_cell`, `restore_deterministic_state`), 11 analysis (`compute_distribution`, `fit_and_rank_distributions`, `fit_time_series`, `fit_copula_to_data`, `reverse_stress_test`, `get_tail_risk`, `fit_tail`, `compute_correlation_matrix`, `compare_distributions`, `backtest_output`, `decompose_uncertainty`), 12 workflow / reporting (incl. `plan_risk_model`, `build_model_from_brief`, `fit_all_data_and_wire`, `audit_model`, `diagnose_workbook`, `create_tornado_chart`, `create_histogram_chart`, `create_cdf_chart`, `build_drivers_report`, `build_executive_report`, `generate_executive_summary`, `save_workbook_as`), 3 VMRS (`read_vmrs`, `set_active_vmrs`, `list_vmrs_variables`)
-- **5 resources** — `modelrisk://functions`, `modelrisk://distributions`, `modelrisk://methodology`, `modelrisk://workbook/current`, `modelrisk://audit-rules`
-- **5 slash-command prompts** — `/build-risk-model`, `/audit-model`, `/interpret-results`, `/add-uncertainty`, `/import-legacy-model`
+- **59 tools** — 18 reading (workbooks, inputs and outputs, results, samples, sensitivity, and `.vmrs` files with `read_vmrs`, `set_active_vmrs`, `list_vmrs_variables`), 13 building (incl. `insert_distribution`, `fit_distribution_to_data`, `create_aggregate` for FFT / Panjer / MC frequency-severity methods, `create_copula`, `create_time_series`, `save_workbook_as`), 2 simulation (`run_simulation`, `run_scenarios`), 11 analysis (`compute_distribution`, `fit_and_rank_distributions`, `fit_time_series`, `fit_copula_to_data`, `reverse_stress_test`, `get_tail_risk`, `fit_tail`, `compute_correlation_matrix`, `compare_distributions`, `backtest_output`, `decompose_uncertainty`), 13 workflow / reporting (incl. `plan_risk_model`, `build_model_from_brief`, `fit_all_data_and_wire`, `audit_model`, `diagnose_workbook`, `create_tornado_chart`, `create_histogram_chart`, `create_cdf_chart`, `build_drivers_report`, `build_executive_report`, `generate_executive_summary`), 2 restore (`restore_cell`, `restore_deterministic_state`)
+- **7 more, `wizard_*`,** where ModelRisk Wizards 1.5.1 or later is installed: see [Filling in a ModelRisk wizard](#filling-in-a-modelrisk-wizard)
+- **6 resources** — `modelrisk://functions`, `modelrisk://distributions`, `modelrisk://methodology`, `modelrisk://knowledge`, `modelrisk://workbook/current`, `modelrisk://audit-rules` — and two by name, `modelrisk://functions/{name}` and `modelrisk://workbook/current/sheet/{name}`
+- **5 slash-command prompts** — `/build-risk-model`, `/audit-model`, `/interpret-results`, `/add-uncertainty`, `/import-legacy-model` — and three for the wizards
 - **1417-entry function catalogue** extracted directly from the ModelRisk IDL + XLL header
 - **17 audit rules** — 13 Monte-Carlo-methodology (VOSE-001 … VOSE-013) + 4 spreadsheet-integrity (SS-001 … SS-004) — with editable severity in `data/audit_rules.yaml`; add your own with `docs/authoring-audit-rules.md`
 - **Methodology-grounded distribution selection guide** in `data/distributions.yaml`
+
+---
+
+## Filling in a ModelRisk wizard
+
+ModelRisk Wizards is a separate add-in of Vose Software that builds a ModelRisk workbook from a guided form. Where version 1.5.1 or later is installed on the same PC, this server offers seven more tools, `wizard_*`, and three prompts.
+
+Describe your question in your own words and give the AI your documents. `wizard_list` names the wizard that fits and says why. The AI records each value with its source, page and quote, and asks you for what is missing. The wizard is open in Excel meanwhile and fills in as you watch. You check the values there and click **Generate** yourself.
+
+The [user manual](docs/user-manual.md#filling-in-a-modelrisk-wizard) describes the seven tools and how the work goes. We test this with Claude Desktop on Windows.
+
+An app that has many tools decides itself which of them to use, and it may start a calculation of its own. Three things help:
+
+- Name the program in your question: "Work it out in ModelRisk Wizards."
+- Pick the prompt **Calculate a risk in a ModelRisk wizard** (`calculate-a-risk`, in Russian `poschitat-risk`) from the app's menu and type your question into it.
+- In the Claude apps, add the skill that ModelRisk Wizards installs as `modelrisk-wizards.zip`. It sends a question about risk to the wizards first. The help page "Connect an AI assistant" in ModelRisk Wizards says how to add it.
+
+**Only the wizard tools:** `modelrisk-mcp install` connects all the tools. For the seven wizard tools alone, add `args` to the entry in the app's settings file by hand, and restart the app:
+
+```json
+{
+  "mcpServers": {
+    "modelrisk": {
+      "command": "C:/path/to/modelrisk-mcp.exe",
+      "args": ["--profile", "wizards"]
+    }
+  }
+}
+```
+
+**The tools don't show?** The server looks for ModelRisk Wizards when it starts. After you install or update either of them, close the AI app completely and open it again.
 
 ---
 
@@ -326,7 +359,7 @@ More: [docs/architecture.md](docs/architecture.md), [docs/com-surface.md](docs/c
 
 ## Known caveats
 
-- **Starting ModelRisk is automatic (since 0.3.2).** If no Excel is running when a tool is called, the server starts an attachable Excel and registers the ModelRisk XLL into it, so Vose functions resolve and simulations run. If Excel is already up but the add-in isn't live (e.g. ModelRisk's "Start with Excel" is off), the server auto-activates it before simulating, or returns a clear instruction if it can't. Disable auto-launch with `MODELRISK_AUTO_LAUNCH=0` if you'd rather manage Excel yourself. (Earlier versions required you to open Excel + ModelRisk by hand first and could fail with an opaque "macro may not be available".)
+- **Starting ModelRisk is automatic (since 0.3.2).** If no Excel is running when a tool is called, the server starts ModelRisk through its own launcher, which also works when ModelRisk is not set to start with Excel. Without the launcher it starts an attachable Excel and registers the ModelRisk XLL into it. If Excel is already up but the add-in isn't live (e.g. ModelRisk's "Start with Excel" is off), the server auto-activates it before simulating, or returns a clear instruction if it can't. Disable auto-launch with `MODELRISK_AUTO_LAUNCH=0` if you'd rather manage Excel yourself. (Earlier versions required you to open Excel + ModelRisk by hand first and could fail with an opaque "macro may not be available".)
 - **OneDrive-hosted workbooks**: xlwings can fail to resolve the workbook's full path without `ONEDRIVE_COMMERCIAL_WIN` set. The bridge degrades gracefully — name-based operations still work, and `run_simulation` defaults the `.vmrs` save location to the user's Desktop when the workbook folder can't be resolved.
 - **Active simulation results**: `get_simulation_results` reads from the `.vmrs` file produced by the most recent `run_simulation` call, or the most recent sibling `.vmrs` next to the workbook. Use `set_active_vmrs(path)` or `read_vmrs(path)` to point at a specific file.
 - **Results reading on older ModelRisk installs**: re-opening a saved `.vmrs` file requires MRService.dll, which ships with the current ModelRisk release but was not included in installers up to 9.1.x — update ModelRisk from [vosesoftware.com](https://www.vosesoftware.com) for the full experience. Without the DLL, the results tools **fall back automatically to reading the live Excel session** (via temporary `VoseSimValue` scratch formulas, sample-identical to the `.vmrs`, `source: "in-session"` in the response). The fallback is session-bound: it serves the most recent run in the Excel session that ran it, can't re-open `.vmrs` files after Excel closes, and is refused in `--read-only` mode (it needs scratch-cell writes; the DLL path is the write-free reader).

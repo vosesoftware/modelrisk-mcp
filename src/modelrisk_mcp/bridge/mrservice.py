@@ -128,9 +128,7 @@ def _call_with_timeout(
 _DEFAULT_DLL_CANDIDATES: tuple[str, ...] = (
     r"C:\Program Files\Vose Software\ModelRisk\MRService.dll",
     r"C:\Program Files (x86)\Vose Software\ModelRisk\MRService.dll",
-    # Repo-local SDK fallback for dev environments.
-    r"C:\Users\timou\source\repos\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x64\MRService.dll",
-    r"C:\Users\timou\source\repos\ModelRisk\ModelRisk_Project\ModelRiskSDK\MRLibrary\_x86\MRService.dll",
+    r"C:\Program Files\ModelRisk\MRService.dll",
 )
 
 

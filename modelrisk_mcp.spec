@@ -23,6 +23,7 @@ _TOOL_MODULES = [
     "modelrisk_mcp.tools.reading",
     "modelrisk_mcp.tools.building",
     "modelrisk_mcp.tools.simulation",
+    "modelrisk_mcp.tools.wizards",
     "modelrisk_mcp.tools.workflows",
     "modelrisk_mcp.tools.restore",
 ]
@@ -37,6 +38,8 @@ _RESOURCE_MODULES = [
 _PROMPT_MODULES = [
     "modelrisk_mcp.prompts",
     "modelrisk_mcp.prompts.build_model",
+    "modelrisk_mcp.prompts.calculate_a_risk",
+    "modelrisk_mcp.prompts.fill_in_a_wizard",
     "modelrisk_mcp.prompts.audit_model",
     "modelrisk_mcp.prompts.interpret_results",
     "modelrisk_mcp.prompts.add_uncertainty",

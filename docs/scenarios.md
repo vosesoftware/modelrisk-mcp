@@ -15,7 +15,7 @@ New to the toolchain? Do the [15-minute quick-start](quick-start.md) first; it t
 
 Each scenario is self-contained. They share one convention: **prompts you type are shown as block quotes**, and the tools Claude fires are named so you can follow the mechanics.
 
-A reminder that applies to every scenario: **every building tool previews first** (`dry_run=True`). Claude shows you what it would write; you confirm before it commits. `Ctrl+Z` in Excel undoes any write.
+A reminder that applies to every scenario: **every building tool previews first** (`dry_run=True`). Claude shows you what it would write; you confirm before it commits. To take a write back, ask Claude to restore the cell; `Ctrl+Z` in Excel does not undo it.
 
 ---
 

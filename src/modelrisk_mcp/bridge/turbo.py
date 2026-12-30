@@ -45,6 +45,7 @@ TURBO_FORMATS = (".xlsx", ".xlsm")
 _DEFAULT_DLL_CANDIDATES: tuple[str, ...] = (
     rf"C:\Program Files\Vose Software\ModelRisk\{DLL_NAME}",
     rf"C:\Program Files (x86)\Vose Software\ModelRisk\{DLL_NAME}",
+    rf"C:\Program Files\ModelRisk\{DLL_NAME}",
 )
 
 

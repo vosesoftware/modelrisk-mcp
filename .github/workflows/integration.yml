@@ -1,8 +1,9 @@
 name: Integration
 
-# Integration tests require Excel + ModelRisk on the runner. They're
-# manual on PRs (workflow_dispatch) and automatic on release tags so
-# nothing ships without passing them. See spec §12.2.
+# Integration tests require Excel + ModelRisk on the runner. On GitHub's
+# own machines every one of them skips, so a green run here proves
+# nothing about Excel. What holds a release back is the record of a run
+# on a PC: the real-excel-tests job in release.yml. See spec §12.2.
 
 on:
   workflow_dispatch:

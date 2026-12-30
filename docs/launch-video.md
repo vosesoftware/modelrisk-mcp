@@ -201,8 +201,8 @@ Fast montage. Each capability gets ~10 seconds of screen time.
 3. **Methodology-grounded.** Slate showing the 8 Vose principles.
    > "Distribution choices follow Vose's methodology canon. Fits default to `uncertainty=TRUE`. Risk events use the bimodal wrapper, not the wrong-but-common `p × impact` shortcut."
 
-4. **Safe by default.** Slate listing the nine safety mechanisms.
-   > "Every building tool defaults to dry-run. Every write lands in Excel's undo stack. Bulk writes need explicit confirmation. The writer mutex prevents two clients racing. Every commit gets logged. You can revert a change even after Excel's undo stack is empty."
+4. **Safe by default.** Slate listing the eight safety mechanisms.
+   > "Every building tool defaults to dry-run. Bulk writes need explicit confirmation. The writer mutex prevents two clients racing. Every commit gets logged. You can put back what a cell held before."
 
 5. **Excel stays the model.** Slate.
    > "No re-platforming, no shadow tooling. The workbook *is* the model — versionable in Git, openable by anyone with Excel and ModelRisk, reproducible by re-running the same simulation call. You don't trade away your infrastructure to get LLM-driven Monte Carlo."

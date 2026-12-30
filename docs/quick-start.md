@@ -93,7 +93,7 @@ After it's done, cell B1 should read something like `=VoseInput("Year1Revenue") 
 
 ![Same model after Claude wrapped the inputs with Vose distributions (View → Formulas turned on for clarity)](img/02-after-probabilistic.png)
 
-If you make a mistake or want to undo: press `Ctrl+Z` in Excel. Every write the server makes lands in Excel's native undo stack.
+If you want to take a change back, ask Claude to restore the cell: the `restore_cell` tool puts back the formula it had before. `Ctrl+Z` in Excel does not undo what the server wrote.
 
 ---
 
