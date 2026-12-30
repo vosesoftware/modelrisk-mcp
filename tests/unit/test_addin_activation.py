@@ -162,7 +162,7 @@ class TestEnsureLadder:
 def test_probe_expr_is_locale_safe() -> None:
     """The add-in probe must be separator-free: Application.Evaluate parses
     with the user's locale separators, so a comma in the probe breaks
-    comma-decimal locales (Russian/German) — VoseNormal(0,1) reads as
+    comma-decimal locales (German/French) — VoseNormal(0,1) reads as
     VoseNormal(0.1). Keep it a single integer arg, no comma."""
     from modelrisk_mcp.bridge.modelrisk import _ADDIN_PROBE_EXPR
 

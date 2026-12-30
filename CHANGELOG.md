@@ -2,6 +2,14 @@
 
 All notable changes to ModelRisk MCP. Follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [0.5.2] — 2026-12-30
+
+### Changed
+
+- Wording and examples in the server's texts, the README and this change log.
+- **The app's menu has two prompts for the wizards**, `calculate-a-risk` and `fill-in-a-wizard`. `calculate-a-risk` takes your question in the language you write it in and asks the AI to answer in it.
+- The installed ModelRisk Wizards, not the server, checks `language` in `wizard_list` and `wizard_start` and names the languages it has.
+
 ## [0.5.1] — 2026-12-30
 
 ### Added
@@ -22,7 +30,7 @@ All notable changes to ModelRisk MCP. Follows [Keep a Changelog](https://keepach
 - **Fill in a ModelRisk wizard from your documents.** Where ModelRisk Wizards 1.5.1 or later is installed on the same PC, the server offers seven more tools, `wizard_*`. You describe the question in your own words. `wizard_list` names the wizard that fits and says why, and the AI fills it in: each value with its source, page and quote. It asks you for what is missing. The wizard is open in Excel meanwhile and shows the values as they are recorded. You check them there and click Generate; no tool does that for you. The [user manual](docs/user-manual.md#filling-in-a-modelrisk-wizard) has a chapter on it.
 - **When two documents give different figures for the same thing, you decide.** The case is not complete until you have chosen.
 - **An item can be left out and put back** without losing its values, to see what the result would be without it.
-- **Three prompts** for the app's menu: `calculate-a-risk`, `poschitat-risk` (the same in Russian) and `fill-in-a-wizard`.
+- **Prompts** for the app's menu, `calculate-a-risk` and `fill-in-a-wizard` among them.
 - **`--profile wizards`** (or `MODELRISK_MCP_PROFILE=wizards`) offers only the wizard tools and none that read or change workbooks. When an HTTP transport listens on an address other than this PC's, the wizard tools come only with this profile, and it then needs a token.
 - **The tests against real Excel are a step before every release.** `scripts/real_excel_tests.py` runs them on a PC and records the run. A release stops when the record is missing or was made with other code.
 
@@ -193,7 +201,7 @@ Both read the per-iteration samples from the active `.vmrs` (`get_samples`), bin
 
 ## [0.3.6] — 2026-06-16
 
-### Fix: ModelRisk reported "not loaded" on comma-decimal locales (Russian, German, …)
+### Fix: ModelRisk reported "not loaded" on comma-decimal locales (German, French, …)
 
 The add-in liveness probe used `Application.Evaluate("VoseNormal(0,1)")`. `Application.Evaluate` parses with the user's **locale** separators, so where the decimal separator is `,` the probe read `0,1` as the single number `0.1` — `VoseNormal` then got one argument instead of two and errored, so the server declared the add-in dead even though **Vose functions worked fine when typed in a cell**. `run_simulation` and every action were blocked with a misleading "Vose functions return #NAME?" message. The probe is now the **separator-free** `VosePoisson(5)` (one integer arg, no comma → parses identically in every locale), and the "add-in not live" messages no longer claim `#NAME?` — they tell you that if cell-typed Vose functions work, it's a detection bug to report. Affected anyone running a non-US/locale Excel (often alongside ModelChoice). A regression test asserts the probe stays comma-free.
 

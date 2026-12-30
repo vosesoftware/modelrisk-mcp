@@ -1177,7 +1177,7 @@ class ExcelBridge:
         call itself fails.
 
         ⚠️ `Application.Evaluate` parses the string with the user's LOCALE
-        list/decimal separators — on a comma-decimal locale (Russian, German,
+        list/decimal separators — on a comma-decimal locale (German, French,
         …) `Foo(0,1)` is read as `Foo(0.1)` (one argument). To stay correct for
         MULTI-ARG expressions there, when `Application.Evaluate` returns an
         error we retry through a scratch cell's `.Formula`, which always uses

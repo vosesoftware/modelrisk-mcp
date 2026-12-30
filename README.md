@@ -8,7 +8,7 @@ Use it with Claude Desktop, Claude Code, Cursor, Zed, or any MCP-compliant clien
 
 > ModelRisk MCP is an open MCP server on the standard Anthropic Model Context Protocol. No proprietary layer, no lock-in. The 1417-entry function catalogue, the Vose methodology principles, and the audit rule set are all included in the package — and editable.
 
-**Stable: `0.5.1`** — on the mcp 2.0 SDK; the server starts ModelRisk itself when no Excel is running (auto-launch + add-in activation); programmatic simulation via `run_simulation` (XLL command surface, no fragile COM dispatch); `.vmrs` results read via the official ModelRisk SDK, with an automatic in-session fallback when MRService.dll is absent; activation ships bundled so no environment configuration is required. 59 tools across reading, building, fitting, simulation, scenario-sweep, restore, charting, audit, **a quantitative analysis & decision layer** (distribution calculator, tail risk, fit-and-rank, fast aggregates, correlation matrix, copula & time-series fitting, distribution comparison, backtest, uncertainty decomposition, reverse stress test), and workflow surfaces. Where ModelRisk Wizards is installed, seven more tools [fill in its wizards](#filling-in-a-modelrisk-wizard).
+**Stable: `0.5.2`** — on the mcp 2.0 SDK; the server starts ModelRisk itself when no Excel is running (auto-launch + add-in activation); programmatic simulation via `run_simulation` (XLL command surface, no fragile COM dispatch); `.vmrs` results read via the official ModelRisk SDK, with an automatic in-session fallback when MRService.dll is absent; activation ships bundled so no environment configuration is required. 59 tools across reading, building, fitting, simulation, scenario-sweep, restore, charting, audit, **a quantitative analysis & decision layer** (distribution calculator, tail risk, fit-and-rank, fast aggregates, correlation matrix, copula & time-series fitting, distribution comparison, backtest, uncertainty decomposition, reverse stress test), and workflow surfaces. Where ModelRisk Wizards is installed, seven more tools [fill in its wizards](#filling-in-a-modelrisk-wizard).
 
 ---
 
@@ -290,7 +290,7 @@ The [user manual](docs/user-manual.md#filling-in-a-modelrisk-wizard) describes t
 An app that has many tools decides itself which of them to use, and it may start a calculation of its own. Three things help:
 
 - Name the program in your question: "Work it out in ModelRisk Wizards."
-- Pick the prompt **Calculate a risk in a ModelRisk wizard** (`calculate-a-risk`, in Russian `poschitat-risk`) from the app's menu and type your question into it.
+- Pick the prompt **Calculate a risk in a ModelRisk wizard** (`calculate-a-risk`) from the app's menu and type your question into it.
 - In the Claude apps, add the skill that ModelRisk Wizards installs as `modelrisk-wizards.zip`. It sends a question about risk to the wizards first. The help page "Connect an AI assistant" in ModelRisk Wizards says how to add it.
 
 **Only the wizard tools:** `modelrisk-mcp install` connects all the tools. For the seven wizard tools alone, run this (0.5.1 and later) and restart the app:

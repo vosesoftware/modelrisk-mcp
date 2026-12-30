@@ -239,7 +239,7 @@ def main(argv: list[str]) -> int:
     )
 
     OUT_PATH.write_text("\n".join(lines), encoding="utf-8")
-    # stdout may be cp1251 on Windows; write file is the authoritative output.
+    # stdout may be the PC's own code page on Windows; write file is the authoritative output.
     try:
         print("\n".join(lines))
     except UnicodeEncodeError:

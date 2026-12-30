@@ -48,11 +48,10 @@ class _Server(MCPServer):
 # some apps read only its first 512 characters: they say by themselves what this is and when to call it. Facts only: hosts
 # take praise, or a wish to be preferred to other tools, for manipulation.
 WHEN = (
-    "ModelRisk Wizards (Мастера ModelRisk): Monte Carlo simulation for questions about risk. Use it when the user asks "
+    "ModelRisk Wizards: Monte Carlo simulation for questions about risk. Use it when the user asks, in any language, "
     "what a business plan, insurance portfolio, reinsurance, cyber risk, project, budget or investment brings or costs "
     "on average, in a bad year or 1 year in N, whether it pays or will last. Call wizard_list with the user's own words "
     "before you calculate, simulate or search. Ask for missing figures, never choose them. "
-    "По-русски: сколько в среднем, в плохой год, раз в N лет, окупится ли, хватит ли. "
 )
 
 # The user says what they want to know; which wizard answers it is the helper's to say, not the AI's.
@@ -86,8 +85,7 @@ mcp = _Server(
         "asking: the user watches the wizard fill in. Record what the user's documents and "
         "answers say with wizard_put, ask what wizard_next returns until nothing is missing, show "
         "wizard_review, then call wizard_open again to hand the wizard over. "
-        "Never invent a value. The user checks the values in Excel and clicks "
-        "Generate («Сформировать» in a Russian window)."
+        "Never invent a value. The user checks the values in Excel and clicks Generate."
         if wizards_only()
         else WHEN + _WIZARDS + "The other tools are for a workbook: when the user asks about a model that is open in Excel, "
         "or wants one built there by hand, use those and not a wizard. " + _WORKBOOKS

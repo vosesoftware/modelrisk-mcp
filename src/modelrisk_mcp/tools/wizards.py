@@ -69,6 +69,7 @@ class WizardItem(BaseModel):
 
 
 CaseArg = Annotated[str, Field(description='The case, as wizard_start returned it in "case".')]
+LanguageArg = Annotated[str | None, Field(description="The language the user speaks with you, as a two-letter code.")]
 
 
 def _ask(request: str, **arguments: Any) -> dict[str, Any]:
@@ -84,7 +85,7 @@ def wizard_list(
         "The user's question in their own words and language: the first message as they wrote it, and a sentence on what "
         "their documents are about. Not translated, not shortened, no wizard's name added."
     ))] = None,
-    language: Literal["en", "ru"] | None = None,
+    language: LanguageArg = None,
 ) -> dict[str, Any]:
     return _ask("wizard_list", search=search, language=language)
 
@@ -94,7 +95,7 @@ def wizard_start(
     name: str | None = None,
     file: str | None = None,
     folder: str | None = None,
-    language: Literal["en", "ru"] | None = None,
+    language: LanguageArg = None,
 ) -> dict[str, Any]:
     return _ask("wizard_start", wizard=wizard, name=name, file=file, folder=folder, language=language)
 
@@ -153,16 +154,15 @@ DESCRIPTIONS: dict[str, tuple[Any, str]] = {
         "average, how bad a bad year or 1 year in N is, whether it pays or will last: a company's plan, insurance, reinsurance, "
         "a captive, a policy renewal, cyber risk, a project, budget, investment, reserves, stock. They need not name a wizard or "
         "this program: \"Can we finish by October within the budget?\", \"What could our insurance portfolio lose in a 1-in-100 "
-        "year?\", «Окупится ли линия, если продажи пойдут хуже?», «Сколько страховщик заработает в среднем и сколько потеряет в "
-        "плохой год?». Send their own words as search: the wizard to fill in comes back with the reason. Without search it lists "
-        "all. Not for a plain sum, a text or a general question, or when the user wants another method."
+        "year?\", \"Will the new line still pay if sales go worse?\". "
+        "Send their own words as search: the wizard to fill in comes back with the reason. Without search it lists all. Not for a plain sum, a text or a general question, or when the user wants another method."
     )),
     "wizard_start": (wizard_start, "Start a case for a wizard under a name, or go on with a saved case file. Call wizard_open right after it."),
     "wizard_next": (wizard_next, "Get the next questions that a case still needs answered."),
     "wizard_add_source": (wizard_add_source, "Register a document or the conversation as a source of values."),
     "wizard_put": (wizard_put, "Record values with their sources, and add or remove items of the case."),
     "wizard_review": (wizard_review, "Show what is missing, the assumptions and a first estimate."),
-    "wizard_open": (wizard_open, "Open the wizard in Excel with this case: right after wizard_start for the user to watch, and once more after the review to hand it over. The user checks it and clicks Generate («Сформировать» in a Russian window)."),
+    "wizard_open": (wizard_open, "Open the wizard in Excel with this case: right after wizard_start for the user to watch, and once more after the review to hand it over. The user checks it and clicks Generate."),
 }
 
 

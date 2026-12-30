@@ -128,7 +128,7 @@ class ModelRiskHealth:
 # MUST be SEPARATOR-FREE: a single integer argument, no comma. `Application.
 # Evaluate` parses the string with the user's LOCALE separators, so a probe
 # like `VoseNormal(0,1)` breaks where the decimal separator is "," (e.g.
-# Russian/German): "0,1" is read as the single number 0.1, VoseNormal then
+# German/French): "0,1" is read as the single number 0.1, VoseNormal then
 # gets one argument instead of two and errors — a false "add-in dead" even
 # though Vose functions work fine when typed in a cell (bug: dual ModelChoice/
 # ModelRisk machines on comma-decimal locales). `VosePoisson(5)` has one

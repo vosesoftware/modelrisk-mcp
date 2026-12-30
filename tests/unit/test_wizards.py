@@ -25,7 +25,7 @@ SEVEN = {
     "wizard_put", "wizard_review", "wizard_open",
 }
 
-WIZARD_PROMPTS = {"calculate-a-risk", "poschitat-risk", "fill-in-a-wizard"}
+WIZARD_PROMPTS = {"calculate-a-risk", "fill-in-a-wizard"}
 
 FAKE = r'''
 import json, os, sys, time
@@ -39,7 +39,7 @@ def say(ok, **rest):
     sys.exit(0)
 if args.get("case") == "slow": time.sleep(30)
 if args.get("case") == "broken": print("not json"); sys.exit(3)
-if args.get("case") == "refused": say(False, error={"code": "CASE_NOT_FOUND", "message": "Файла нет."})
+if args.get("case") == "refused": say(False, error={"code": "CASE_NOT_FOUND", "message": "There is no file «Łódź»."})
 if name == "describe":
     say(True, result={"tools": [{"name": n, "title": "T " + n, "description": "Helper's text for " + n,
         "inputSchema": {"type": "object", "properties": {"only": {"type": "string"}}}} for n in SEVEN],
@@ -77,14 +77,14 @@ def _log(folder: Path) -> list[dict[str, Any]]:
 
 class TestCalls:
     def test_a_call_goes_through_with_only_what_was_given(self, fake: Path) -> None:
-        assert wizards.wizard_start(wizard="cyber", name="Фирма «Ромашка»") == {"echo": {"wizard": "cyber", "name": "Фирма «Ромашка»"}}
+        assert wizards.wizard_start(wizard="cyber", name="Firma «Żółw»") == {"echo": {"wizard": "cyber", "name": "Firma «Żółw»"}}
         # which wizard is never guessed: the helper says which there are
         assert wizards.wizard_start(file="C:/x.portfolio.json") == {"echo": {"file": "C:/x.portfolio.json"}}
-        assert wizards.wizard_list(search="как удержание меняет результат") == {"echo": {"search": "как удержание меняет результат"}}
+        assert wizards.wizard_list(search="jak udział własny zmienia wynik") == {"echo": {"search": "jak udział własny zmienia wynik"}}
         assert _log(fake) == [
-            {"contractVersion": 1, "request": "wizard_start", "arguments": {"wizard": "cyber", "name": "Фирма «Ромашка»"}},
+            {"contractVersion": 1, "request": "wizard_start", "arguments": {"wizard": "cyber", "name": "Firma «Żółw»"}},
             {"contractVersion": 1, "request": "wizard_start", "arguments": {"file": "C:/x.portfolio.json"}},
-            {"contractVersion": 1, "request": "wizard_list", "arguments": {"search": "как удержание меняет результат"}},
+            {"contractVersion": 1, "request": "wizard_list", "arguments": {"search": "jak udział własny zmienia wynik"}},
         ]
 
     def test_values_keep_the_contracts_names_and_unknown_ones_go_through(self, fake: Path) -> None:
@@ -95,7 +95,7 @@ class TestCalls:
         ]
         items = [
             wizards.WizardItem.model_validate({"list": "services", "name": "Shop", "steps": False}),
-            wizards.WizardItem.model_validate({"action": "import", "list": "losses", "import": {"file": "Убытки.xlsx", "columns": {"date": "Дата"}}}),
+            wizards.WizardItem.model_validate({"action": "import", "list": "losses", "import": {"file": "Straty z Łodzi.xlsx", "columns": {"date": "Dzień"}}}),
         ]
         sent = wizards.wizard_put(case="c", values=values, items=items)["echo"]
         assert sent == {
@@ -107,12 +107,12 @@ class TestCalls:
             ],
             "items": [
                 {"list": "services", "name": "Shop", "steps": False},
-                {"action": "import", "list": "losses", "import": {"file": "Убытки.xlsx", "columns": {"date": "Дата"}}},
+                {"action": "import", "list": "losses", "import": {"file": "Straty z Łodzi.xlsx", "columns": {"date": "Dzień"}}},
             ],
         }
 
     def test_a_refusal_reaches_the_client_in_the_helpers_words(self, fake: Path) -> None:
-        with pytest.raises(wizards_helper.WizardsHelperError, match=r"Файла нет\. \[CASE_NOT_FOUND\]") as refused:
+        with pytest.raises(wizards_helper.WizardsHelperError, match=r"There is no file «Łódź»\. \[CASE_NOT_FOUND\]") as refused:
             wizards.wizard_next(case="refused")
         assert refused.value.code == "CASE_NOT_FOUND"
 
@@ -423,7 +423,7 @@ def _listed(environment: dict[str, str]) -> dict[str, Any]:
         "    resources = [str(r.uri) for r in await mcp.list_resources()] + [t.uri_template for t in await mcp.list_resource_templates()]\n"
         "    names = [p.name for p in prompts]\n"
         "    text = await mcp.get_prompt('fill-in-a-wizard') if 'fill-in-a-wizard' in names else None\n"
-        "    asked = {n: [(await mcp.get_prompt(n, a)).messages[0].content.text for a in ({'question': 'Хватит ли {капитала}?'}, None)] for n in ('calculate-a-risk', 'poschitat-risk') if n in names}\n"
+        "    asked = {n: [(await mcp.get_prompt(n, a)).messages[0].content.text for a in ({'question': 'Is the {capital} enough for Łódź?'}, None)] for n in ('calculate-a-risk',) if n in names}\n"
         "    print(json.dumps({'tools': {t.name: [t.description, t.input_schema] for t in tools}, 'prompts': names, 'asked': asked,\n"
         "        'titles': {p.name: p.title for p in prompts}, 'marks': {t.name: [t.title, t.annotations and t.annotations.model_dump(by_alias=True, exclude_none=True), t.meta] for t in tools},\n"
         "        'resources': resources, 'text': text and text.messages[0].content.text, 'instructions': mcp.instructions,\n"
@@ -483,7 +483,7 @@ class TestFound:
 
         assert len(WHEN) <= 512
         for word in ("Monte Carlo", "risk", "insurance portfolio", "reinsurance", "cyber", "project", "budget", "investment",
-                     "wizard_list", "before you calculate", "Мастера ModelRisk", "окупится ли", "в плохой год"):
+                     "wizard_list", "before you calculate", "in any language", "whether it pays", "in a bad year"):
             assert word in WHEN
         helper = {wizards_helper.HELPER_VARIABLE: os.environ[wizards_helper.HELPER_VARIABLE]}
         for profile in ({"MODELRISK_MCP_PROFILE": "wizards"}, {}):
@@ -509,15 +509,14 @@ class TestFound:
 
     def test_a_question_goes_to_the_wizards_from_the_apps_menu(self, fake: Path) -> None:
         got = _listed({"MODELRISK_MCP_PROFILE": "wizards", wizards_helper.HELPER_VARIABLE: os.environ[wizards_helper.HELPER_VARIABLE]})
-        assert got["titles"]["poschitat-risk"] == "Посчитать риск в Мастере ModelRisk"
         assert got["titles"]["calculate-a-risk"] == "Calculate a risk in a ModelRisk wizard"
-        for name in ("calculate-a-risk", "poschitat-risk"):
-            with_it, without = got["asked"][name]
-            assert "\n\n" + "Хватит ли {капитала}?" + "\n\n" in with_it
-            assert "{" not in without
-            for text in (with_it, without):
-                assert "`wizard_list`" in text
-                assert set(re.findall(r"wizard_\w+", text)) <= SEVEN
+        with_it, without = got["asked"]["calculate-a-risk"]
+        assert "\n\n" + "Is the {capital} enough for Łódź?" + "\n\n" in with_it
+        assert "{" not in without
+        for text in (with_it, without):
+            assert "`wizard_list`" in text
+            assert "in the language of my question" in text
+            assert set(re.findall(r"wizard_\w+", text)) <= SEVEN
 
 
 def _served(host: str, environment: dict[str, str]) -> tuple[set[str], str]:
