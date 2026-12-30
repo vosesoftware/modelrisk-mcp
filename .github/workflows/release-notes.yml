@@ -1,0 +1,43 @@
+name: Release notes
+
+# A release's notes are the change log as it was then. When a line of the
+# change log is corrected later, this puts the correction into the notes of the
+# earlier releases (scripts/release_notes.py). It changes no other line, no
+# file, no tag and no release's place as the latest one.
+#
+# It runs when this file changes on main, for the two versions named below, and
+# by hand for any two.
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/release-notes.yml"]
+  workflow_dispatch:
+    inputs:
+      older:
+        description: "Tag or commit with the old lines"
+        required: true
+      newer:
+        description: "Tag or commit with the corrected lines"
+        required: true
+
+permissions: {}
+
+jobs:
+  release-notes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # to edit the notes
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OLDER: ${{ inputs.older || 'v0.5.1' }}
+      NEWER: ${{ inputs.newer || 'v0.5.2' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: What would change
+        run: python3 scripts/release_notes.py "$OLDER" "$NEWER"
+      - name: Change it
+        run: python3 scripts/release_notes.py "$OLDER" "$NEWER" --write
