@@ -704,7 +704,7 @@ def _distribution_chart_dict(result: DistributionChartResult) -> dict[str, Any]:
         "plus a native Excel chart: frequency columns with the "
         "cumulative-probability curve overlaid on a secondary % axis and "
         "the central-80% (P10-P90) band highlighted — the same view as "
-        "ModelRisk's Results Viewer, persisted into the workbook. "
+        "ModelRisk's results window, persisted into the workbook. "
         "Requires a completed simulation (reads samples from the active "
         ".vmrs). Idempotent — a sheet with the target name is replaced."
     )

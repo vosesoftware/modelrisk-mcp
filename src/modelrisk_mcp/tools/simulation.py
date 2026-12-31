@@ -48,7 +48,7 @@ class RunSimulationResult(BaseModel):
         default=None,
         description=(
             "Set when ModelRisk's own save returned a different run (its "
-            "Results Viewer had another run loaded) and the .vmrs was "
+            "results window had another run loaded) and the .vmrs was "
             "rebuilt from this run's ModelRisk run file, or when Turbo was "
             "asked for and the classic engine ran instead, and why. The "
             "results are this run's either way."
@@ -72,7 +72,7 @@ class RunSimulationResult(BaseModel):
         "simulation is run via the same XLL commands ModelRisk's own "
         "ribbon uses (VoseStartSimulCustom12 + VoseGetDataSZ12 with the "
         "SaveResultsToFile session), so behaviour matches what you'd "
-        "see clicking 'Simulate' manually. ModelRisk simulates the active "
+        "see clicking 'Start' manually. ModelRisk simulates the active "
         "workbook, so a named workbook is made active first. The saved "
         ".vmrs is checked to hold this run (workbook, start time, "
         "iterations) before success is reported. Blocks until the "
@@ -87,7 +87,7 @@ class RunSimulationResult(BaseModel):
         "results that differ from the classic engine's for some functions, "
         "so confirm figures that matter with the classic engine. A Turbo "
         "run shows ModelRisk's progress window and opens its results in "
-        "the Results Viewer."
+        "ModelRisk's results window."
     )
 )
 def run_simulation(

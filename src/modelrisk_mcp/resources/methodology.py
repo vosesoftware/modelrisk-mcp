@@ -131,7 +131,8 @@ correlation and tornado analysis.
 
 **Why.** Sensitivity ranking and correlation require named inputs to
 attribute output variance to. An unmarked distribution still varies,
-but the Results Viewer can't tell you how much it drives the outcome.
+but ModelRisk's results window can't tell you how much it drives the
+outcome.
 
 **Failure mode.** The tornado is missing drivers; you can't see which
 assumption to refine first.
@@ -140,7 +141,7 @@ assumption to refine first.
 bare distribution cell with no wrapper; VOSE-005
 (arithmetic_before_input_wrapper) flags `=2*VoseNormal(...)`-style
 cells where the arithmetic sits outside the wrapper, hiding the input
-from the Results Viewer.
+from ModelRisk's results window.
 
 ## 8. Don't simulate constants
 
@@ -148,7 +149,7 @@ If a value can't possibly vary across iterations (days-per-year, unit
 conversion factors), keep it as a plain number.
 
 **Why.** Wrapping a genuine constant as an input wastes samples and
-clutters the Results Viewer and the tornado with a driver that
+clutters the results window and the tornado with a driver that
 contributes zero variance.
 
 **Failure mode.** Noise in the inputs list and sensitivity output;

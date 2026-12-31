@@ -2,6 +2,19 @@
 
 All notable changes to ModelRisk MCP. Follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [0.5.3] — 2026-12-31
+
+### Fixed
+
+- **Only the add-in with the Vose functions is loaded as ModelRisk.** The server took any add-in file with "ModelRisk" in its name for ModelRisk. Where a second one lies beside `ModelRisk.xll`, it could load that one alone, without the Vose functions, or both.
+- **A run's results are found where ModelRisk says it keeps them.** The server looked in the usual temporary folders. It now looks first in the folder that ModelRisk has registered.
+- **A results file that another program holds for a moment no longer fails the run.** The server waits up to ten seconds for it.
+
+### Changed
+
+- The bundled key also activates the MRService.dll of ModelRisk 9.3.5.1, and the texts say so.
+- Messages and guides say "ModelRisk's results window" instead of "Results Viewer".
+
 ## [0.5.2] — 2026-12-30
 
 ### Changed

@@ -195,8 +195,8 @@ How the MCP client talks to the server. ModelRisk MCP supports three:
 
 ### VoseInput / VoseOutput
 
-The two ModelRisk wrappers that hand-shake with the Results Viewer:
-- **VoseInput("Name")** — marks a cell as a *named input* the Results Viewer should track. Required for the cell to appear in sensitivity rankings and correlation matrices.
+The two ModelRisk wrappers that hand-shake with ModelRisk's results window:
+- **VoseInput("Name")** — marks a cell as a *named input* the results window should track. Required for the cell to appear in sensitivity rankings and correlation matrices.
 - **VoseOutput("Name")** — marks a cell as a *named output* whose per-iteration value should be recorded to the `.vmrs` file.
 
 Both wrappers can take either a string-literal name (`VoseInput("Demand")`), a cell-reference name (`VoseInput(A5)` where A5 holds the name text), or an expression-based name (`VoseOutput("Period " & B3)`).

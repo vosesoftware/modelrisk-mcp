@@ -42,7 +42,7 @@ Only cells wrapped with `VoseOutput("name")` are recorded across iterations with
 
 ### 7. Mark your inputs
 
-`VoseInput("name")` makes a cell trackable for correlation and tornado analysis. An unmarked distribution still varies, but the Results Viewer can't attribute output variance to it — your tornado is missing drivers and you can't see which assumption to tighten first.
+`VoseInput("name")` makes a cell trackable for correlation and tornado analysis. An unmarked distribution still varies, but ModelRisk's results window can't attribute output variance to it — your tornado is missing drivers and you can't see which assumption to tighten first.
 *Enforced by VOSE-002 (bare distribution, no wrapper), VOSE-005 (arithmetic outside the wrapper).*
 
 ### 8. Don't simulate constants

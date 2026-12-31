@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-30",
-  "version": "0.5.2",
+  "date": "2026-12-31",
+  "version": "0.5.3",
   "passed": 34,
   "excel": "16.0.20326.0",
   "modelrisk": "9.3.5.1",
-  "wizards": "1.5.1.0",
-  "code": "1cc2ae43a78af395a2d27fb2655bc850669cb6f019c9ab8bff7c4008fc6ed92d"
+  "wizards": "1.6.0.0",
+  "code": "ba6c043b6a4aa2193ad550cf777e1c7120e7c12d2cbd396890fdc7df0389527a"
 }

@@ -191,6 +191,12 @@ _XL_CALC_MANUAL = -4135
 _ACTIVATE_SETTLE = 0.5
 _ACTIVATE_ATTEMPTS = 3
 
+# Another program can hold a run file for a moment after the run: ModelRisk's
+# save then writes nothing, and the file cannot be read either (seen live on
+# 2026-12-30, in the first run after ModelRisk was installed). So reading it
+# is tried again for this long.
+_RUN_FILE_PATIENCE = 10.0
+
 
 class SimulationController:
     """Drives ModelRisk simulations through the XLL command surface
@@ -607,8 +613,8 @@ class SimulationController:
             f"No results of this run of {book_name!r} could be saved to "
             f"{target!r}: ModelRisk's save returned {problem}, and "
             f"{'; '.join(misses)}. Another workbook's run comes back when "
-            "ModelRisk's Results Viewer has that run loaded: close the "
-            f"Results Viewer, or show {book_name!r}'s results in it, and run "
+            "ModelRisk's results window has that run loaded: close that "
+            f"window, or show {book_name!r}'s results in it, and run "
             "again. Nothing or an earlier run comes back when the simulation "
             "did not run: check that the workbook has VoseOutput cells and "
             f"that the run was not cancelled.{turbo_hint}"
@@ -736,6 +742,7 @@ def _find_run_file(
     names = "|".join(re.escape(stem) for stem in (stems or (book_name,)))
     pattern = re.compile(r"f[0-9A-F]+(?:" + names + r")\.dmr", re.I)
     misses: list[str] = []
+    give_up = time.monotonic() + _RUN_FILE_PATIENCE
     for folder in _simulation_folders():
         try:
             candidates = [p for p in folder.iterdir() if pattern.fullmatch(p.name)]
@@ -745,7 +752,7 @@ def _find_run_file(
         for path in candidates:
             try:
                 problem = _run_problem(
-                    read_dmr_header(path), book_name, started, samples
+                    _header_once_free(path, give_up), book_name, started, samples
                 )
             except (OSError, ValueError) as exc:
                 problem = f"nothing readable ({exc})"
@@ -759,6 +766,16 @@ def _find_run_file(
     return None, misses
 
 
+def _header_once_free(path: Path, give_up: float) -> ResultsHeader:
+    while True:
+        try:
+            return read_dmr_header(path)
+        except PermissionError:
+            if time.monotonic() >= give_up:
+                raise
+            time.sleep(0.25)
+
+
 def _quoted(messages: list[str]) -> str:
     return " | ".join(f'"{m}"' for m in messages)
 
@@ -770,17 +787,32 @@ def _mtime(path: Path) -> float:
         return 0.0
 
 
+def _registered_simulation_folder() -> Path | None:
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Vose Software") as key:
+            folder = winreg.QueryValueEx(key, "AppDataFolder_Sim")[0]
+    except (ImportError, OSError):
+        return None
+    return Path(folder) if isinstance(folder, str) and folder.strip() else None
+
+
 def _simulation_folders() -> list[Path]:
-    """Where ModelRisk keeps run files, in the order its GetAppDataFolder
-    picks them (ModelRiskCloude/GetAppData.cpp:390). A custom folder set
-    in ModelRisk's folders file is not read; the header check rejects any
-    file that is not this run, so a wrong guess cannot cause harm."""
+    """Where ModelRisk keeps run files: the folder it has written to the
+    registry, then those its GetAppDataFolder tries, in its order
+    (ModelRiskCloude/GetAppData.cpp:390). The registry matters because
+    Excel's TEMP need not be this process's: in a Remote Desktop session
+    it is a numbered subfolder. The header check rejects any file that is
+    not this run, so a wrong guess cannot cause harm."""
     folders = [Path("C:/Vose Software/ModelRisk/SimulationStorage")]
+    if registered := _registered_simulation_folder():
+        folders.insert(0, registered)
     temp = os.environ.get("TEMP")
     if temp:
         folders.append(Path(temp) / "SimulationStorage")
     folders.append(Path.home() / "Documents" / "SimulationStorage")
-    return folders
+    return list(dict.fromkeys(folders))
 
 
 def _discard_if_written_since(path: str, started: datetime) -> None:

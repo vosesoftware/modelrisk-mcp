@@ -31,8 +31,8 @@ rules:
     enabled: true
     description: >
       A cell contains a Vose distribution function but isn't wrapped
-      with VoseInput. The Results Viewer won't track this cell's
-      samples; it won't appear in the inputs list or in
+      with VoseInput. ModelRisk's results window won't track this
+      cell's samples; it won't appear in the inputs list or in
       correlation/tornado outputs.
     suggested_fix_template: >
       Wrap the cell with VoseInput("name") via the wrap_with_input
@@ -73,7 +73,7 @@ rules:
     description: >
       A cell's formula has arithmetic (e.g. `=2*VoseNormal(0,1)`)
       without a VoseInput wrapper. The cell still varies but is hidden
-      from the Results Viewer. Wrap it as an input if it represents a
+      from ModelRisk's results window. Wrap it as an input if it represents a
       real model input.
     suggested_fix_template: >
       Either wrap with VoseInput, or refactor: move the distribution
@@ -114,7 +114,7 @@ rules:
     enabled: true
     description: >
       A cell uses VoseOutput() with no name argument, or an empty
-      string. ModelRisk identifies outputs in the Results Viewer by
+      string. ModelRisk identifies outputs in its results window by
       name; unnamed outputs are nearly impossible to reference later
       and break get_simulation_results / get_sensitivity_ranking
       by-name lookups.
@@ -127,8 +127,8 @@ rules:
     severity: error
     enabled: true
     description: >
-      Two or more cells declare a VoseOutput with the same name. The
-      Results Viewer shows conflicting entries, and the by-name result
+      Two or more cells declare a VoseOutput with the same name.
+      ModelRisk's results window shows conflicting entries, and the by-name result
       lookups (get_simulation_results) become ambiguous.
     suggested_fix_template: >
       Rename one of the duplicate outputs (e.g. add a sheet prefix or a
@@ -174,7 +174,7 @@ rules:
       `#VALUE!`, etc.). The simulation will sample broken values from
       this cell on every iteration. If the cell contains a ModelRisk
       distribution or wrapper call, the error propagates into the
-      Results Viewer and the run is unusable.
+      results and the run is unusable.
     suggested_fix_template: >
       Trace the cell's formula back to the broken reference and fix it.
       For `#REF!` errors, restore the deleted cell or rewrite the

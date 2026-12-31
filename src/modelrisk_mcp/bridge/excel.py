@@ -225,6 +225,13 @@ def _registered_modelrisk() -> Path | None:
         return None
 
 
+def _has_the_functions(xll: str) -> bool:
+    """Whether an add-in file is ModelRisk's own, with the Vose functions and commands. An
+    add-in for windows and ribbon only, "-UI-" in its name, can lie beside it and has neither."""
+    name = xll.replace("/", "\\").rsplit("\\", 1)[-1].lower()
+    return name.endswith(".xll") and "modelrisk" in name and "-ui-" not in name
+
+
 def _modelrisk_launcher() -> Path | None:
     """The program behind ModelRisk's shortcut."""
     folders = [_registered_modelrisk()]
@@ -1343,9 +1350,7 @@ class ExcelBridge:
                 try:
                     addin = addins(i)
                     name = str(getattr(addin, "Name", "") or "")
-                    if not name.lower().endswith(".xll"):
-                        continue
-                    if "modelrisk" not in name.lower():
+                    if not _has_the_functions(name):
                         continue
                     if not bool(getattr(addin, "Installed", False)):
                         continue
@@ -1421,7 +1426,7 @@ class ExcelBridge:
                 continue
             try:
                 for p in root.rglob("*.xll"):
-                    if "modelrisk" not in p.name.lower():
+                    if not _has_the_functions(p.name):
                         continue
                     key = str(p).lower()
                     if key in seen:

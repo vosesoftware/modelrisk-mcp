@@ -58,6 +58,7 @@ def run_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 _REAL_FRESH_SECOND = simulation._fresh_second
+_REAL_SIMULATION_FOLDERS = simulation._simulation_folders
 
 
 @pytest.fixture(autouse=True)
@@ -641,7 +642,7 @@ class TestSavedRunIsThisRun:
 
         msg = str(exc.value)
         assert "the results of 'a.xlsx'" in msg
-        assert "Results Viewer" in msg
+        assert "results window" in msg
         assert not (tmp_path / "b.vmrs").exists()
 
     def test_earlier_run_of_the_same_workbook_is_not_this_run(
@@ -1068,3 +1069,67 @@ __all__ = [
     "TestStartCallShape",
     "TestTurbo",
 ]
+
+
+class TestWhereTheRunFilesAre:
+    """In a Remote Desktop session Excel's TEMP is a numbered subfolder of the one this process has, so the
+    run files were not found; ModelRisk writes the folder it uses to the registry."""
+
+    def test_the_folder_modelrisk_registered_comes_first(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(simulation, "_registered_simulation_folder", lambda: tmp_path)
+        assert _REAL_SIMULATION_FOLDERS()[0] == tmp_path
+
+    def test_without_a_registered_folder_the_usual_ones_stay(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(simulation, "_registered_simulation_folder", lambda: None)
+        monkeypatch.setenv("TEMP", "C:/T")
+        assert _REAL_SIMULATION_FOLDERS() == [
+            Path("C:/Vose Software/ModelRisk/SimulationStorage"),
+            Path("C:/T/SimulationStorage"),
+            Path.home() / "Documents" / "SimulationStorage",
+        ]
+
+    def test_a_folder_named_twice_is_looked_at_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        usual = Path("C:/Vose Software/ModelRisk/SimulationStorage")
+        monkeypatch.setattr(simulation, "_registered_simulation_folder", lambda: usual)
+        assert _REAL_SIMULATION_FOLDERS().count(usual) == 1
+
+
+class TestARunFileHeldByAnotherProgram:
+    """The save writes nothing while another program holds the run file; the run itself is good."""
+
+    def _held(self, monkeypatch: pytest.MonkeyPatch, reads: int) -> None:
+        real, left = simulation.read_dmr_header, [reads]
+
+        def read(path: Path) -> Any:
+            if left[0] > 0:
+                left[0] -= 1
+                raise PermissionError(13, "Permission denied")
+            return real(path)
+
+        clock = [0.0]
+        monkeypatch.setattr(simulation, "read_dmr_header", read)
+        monkeypatch.setattr(simulation.time, "monotonic", lambda: clock[0])
+        monkeypatch.setattr(simulation.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+
+    def _controller(self, run_files: Path) -> SimulationController:
+        recorder = _RunRecorder(run_dir=run_files, on_save=lambda *_: None)
+        bridge = _FakeBridge(active=_make_wb("a.xlsx", run_files), recorder=recorder)
+        return SimulationController(bridge)  # type: ignore[arg-type]
+
+    def test_the_results_come_from_it_once_it_is_free(
+        self, run_files: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._held(monkeypatch, reads=3)
+        target = tmp_path / "a.vmrs"
+        result = self._controller(run_files).run_simulation(samples=500, save_to=str(target))
+        assert read_vmrs_header(target).iterations == 500
+        assert result.note is not None and "rebuilt" in result.note
+
+    def test_one_that_stays_held_is_an_error(
+        self, run_files: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._held(monkeypatch, reads=10_000)
+        with pytest.raises(SimulationFailedError, match="Permission denied"):
+            self._controller(run_files).run_simulation(samples=500, save_to=str(tmp_path / "a.vmrs"))

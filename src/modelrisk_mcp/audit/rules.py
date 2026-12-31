@@ -127,7 +127,7 @@ def detect_distribution_without_input_wrapper(
             rule_id=ctx.rule.id,
             message=(
                 f"Cell {cell.ref.a1} uses {head} without a VoseInput "
-                f"wrapper; it won't appear in the Results Viewer."
+                f"wrapper; it won't appear in ModelRisk's results window."
             ),
             suggested_fix=_format_fix(ctx.rule.suggested_fix_template),
         )
@@ -322,8 +322,8 @@ def detect_voseoutput_missing_name(
                 rule_id=ctx.rule.id,
                 message=(
                     f"Cell {cell.ref.a1} uses VoseOutput without a name; "
-                    "Results Viewer / get_simulation_results cannot "
-                    "reference it."
+                    "ModelRisk's results window and get_simulation_results "
+                    "cannot reference it."
                 ),
                 suggested_fix=_format_fix(ctx.rule.suggested_fix_template),
             )

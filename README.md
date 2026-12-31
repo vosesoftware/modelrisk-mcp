@@ -8,7 +8,7 @@ Use it with Claude Desktop, Claude Code, Cursor, Zed, or any MCP-compliant clien
 
 > ModelRisk MCP is an open MCP server on the standard Anthropic Model Context Protocol. No proprietary layer, no lock-in. The 1417-entry function catalogue, the Vose methodology principles, and the audit rule set are all included in the package — and editable.
 
-**Stable: `0.5.2`** — on the mcp 2.0 SDK; the server starts ModelRisk itself when no Excel is running (auto-launch + add-in activation); programmatic simulation via `run_simulation` (XLL command surface, no fragile COM dispatch); `.vmrs` results read via the official ModelRisk SDK, with an automatic in-session fallback when MRService.dll is absent; activation ships bundled so no environment configuration is required. 59 tools across reading, building, fitting, simulation, scenario-sweep, restore, charting, audit, **a quantitative analysis & decision layer** (distribution calculator, tail risk, fit-and-rank, fast aggregates, correlation matrix, copula & time-series fitting, distribution comparison, backtest, uncertainty decomposition, reverse stress test), and workflow surfaces. Where ModelRisk Wizards is installed, seven more tools [fill in its wizards](#filling-in-a-modelrisk-wizard).
+**Stable: `0.5.3`** — on the mcp 2.0 SDK; the server starts ModelRisk itself when no Excel is running (auto-launch + add-in activation); programmatic simulation via `run_simulation` (XLL command surface, no fragile COM dispatch); `.vmrs` results read via the official ModelRisk SDK, with an automatic in-session fallback when MRService.dll is absent; activation ships bundled so no environment configuration is required. 59 tools across reading, building, fitting, simulation, scenario-sweep, restore, charting, audit, **a quantitative analysis & decision layer** (distribution calculator, tail risk, fit-and-rank, fast aggregates, correlation matrix, copula & time-series fitting, distribution comparison, backtest, uncertainty decomposition, reverse stress test), and workflow surfaces. Where ModelRisk Wizards is installed, seven more tools [fill in its wizards](#filling-in-a-modelrisk-wizard).
 
 ---
 
@@ -43,7 +43,7 @@ The goal is simple: make defensible, quantitative risk analysis something you re
 This server turns Claude (or any MCP client) into a methodology-aware co-pilot for ModelRisk. It can:
 
 - **Build** new Monte Carlo models from a description — insert distributions, fit families to data, build aggregates, copulas, time-series, risk events.
-- **Run** simulations from the conversation. `run_simulation` triggers the same XLL command the ribbon "Simulate" button uses, blocks until the run finishes, saves a `.vmrs` next to the workbook, and auto-pins it as the results source. `engine="turbo"` runs ModelRisk's Turbo engine instead, after the engine's own check of the workbook, and falls back to the classic engine when Turbo cannot run it.
+- **Run** simulations from the conversation. `run_simulation` triggers the same XLL command the ribbon's Start button uses, blocks until the run finishes, saves a `.vmrs` next to the workbook, and auto-pins it as the results source. `engine="turbo"` runs ModelRisk's Turbo engine instead, after the engine's own check of the workbook, and falls back to the classic engine when Turbo cannot run it.
 - **Read** model structure and per-iteration results — inputs, outputs, percentiles, correlation matrices, tornado rankings — directly from `.vmrs` files via ModelRisk's official SDK (MRService.dll). No COM dispatch fragility.
 - **Audit** a workbook against Vose's methodology rules and propose fixes.
 - **Interpret** results into structured executive summaries with contingency analysis.
@@ -86,7 +86,7 @@ Every formula written to Excel is validated against the ModelRisk function catal
 
 **Activation (results reading):** None required — MRService.dll (the SDK that reads `.vmrs` files) ships with the current ModelRisk release and is activated automatically by a bundled offline key. If the server reports "MRService.dll not found", update ModelRisk to the latest version from [vosesoftware.com](https://www.vosesoftware.com) — installers up to 9.1.x did not include the DLL. Two env overrides exist for non-standard setups (both only affect *reading* `.vmrs` results; simulations run regardless):
 
-- `MRSERVICE_DLL_PATH` — full path to an MRService.dll if it isn't in the standard ModelRisk folder. Must be version 7.3.2.1 or newer (the bundled key covers 7.3.2.1–9.2.2.1); older copies shipped with other Vose products (e.g. Tamara's 7.1.x) are too old and are rejected with a version diagnosis. Its sibling DLLs resolve from that folder, so point at it in place.
+- `MRSERVICE_DLL_PATH` — full path to an MRService.dll if it isn't in the standard ModelRisk folder. Must be version 7.3.2.1 or newer (the bundled key covers 7.3.2.1–9.3.5.1); older copies shipped with other Vose products (e.g. Tamara's 7.1.x) are too old and are rejected with a version diagnosis. Its sibling DLLs resolve from that folder, so point at it in place.
 - `MRSERVICE_ACTIVATION_KEY` — your own activation key, to override the bundled one for any MRService version.
 
 ### Recommended: auto-wire from PyPI

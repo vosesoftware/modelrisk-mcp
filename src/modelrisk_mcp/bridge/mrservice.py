@@ -137,7 +137,7 @@ def find_mrservice_dll() -> str | None:
 
     1. `MRSERVICE_DLL_PATH` env var — the canonical override. Point it at the
        full path of an MRService.dll of version 7.3.2.1 OR NEWER (the bundled
-       key covers 7.3.2.1-9.2.2.1). Older copies shipped with other Vose
+       key covers 7.3.2.1-9.3.5.1). Older copies shipped with other Vose
        products — e.g. Tamara's 7.1.x — lack exports this wrapper calls and
        are rejected up front with a version diagnosis. Its sibling DLLs
        resolve from that same folder (see `_load`'s `add_dll_directory`), so
@@ -280,7 +280,7 @@ class MrServiceBridge:
                 f"The MRService.dll at {path!r} is too old for this "
                 f"package: it lacks {', '.join(missing)}. A version of at "
                 f"least 7.3.2.1 is required (the bundled activation key "
-                f"covers 7.3.2.1-9.2.2.1). Copies shipped with other Vose "
+                f"covers 7.3.2.1-9.3.5.1). Copies shipped with other Vose "
                 f"products (e.g. Tamara's 7.1.x) predate these exports. "
                 f"Point MRSERVICE_DLL_PATH at a newer MRService.dll, or "
                 f"unset it to see the standard search paths."
@@ -386,7 +386,7 @@ class MrServiceBridge:
             raise SimulationFailedError(
                 "Bundled activation key was rejected by MRService.dll — the "
                 "loaded DLL's version is outside what the bundled key covers "
-                "(7.3.2.1-9.2.2.1). Fixes, in order: (a) update ModelRisk "
+                "(7.3.2.1-9.3.5.1). Fixes, in order: (a) update ModelRisk "
                 "to the latest version from vosesoftware.com — the current "
                 "release ships an MRService.dll the bundled key accepts; "
                 "(b) point MRSERVICE_DLL_PATH at an MRService.dll inside "

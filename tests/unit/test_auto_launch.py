@@ -152,6 +152,43 @@ class TestLaunchModelrisk:
         ]
 
 
+class _AddIns:
+    """Excel's list of add-ins, 1-based as COM's."""
+
+    def __init__(self, *files: str) -> None:
+        self._all = [SimpleNamespace(Name=Path(f).name, FullName=f, Installed=True) for f in files]
+        self.Count = len(self._all)
+
+    def __call__(self, i: int) -> Any:
+        return self._all[i - 1]
+
+
+class TestAnAddInWithoutTheFunctions:
+    """An add-in with "ModelRisk" in its name but no Vose functions. Its name sorts before ModelRisk.xll,
+    and the server took it for ModelRisk: Excel then had a ribbon and no Vose functions."""
+
+    ENGINE = r"C:\Program Files\Vose Software\ModelRisk\ModelRisk.xll"
+    OTHER = r"C:\Program Files\Vose Software\ModelRisk\ModelRisk-UI-Test.xll"
+
+    def test_it_is_not_found_on_disk_as_modelrisk(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        folder = tmp_path / "Vose Software" / "ModelRisk"
+        folder.mkdir(parents=True)
+        for file in (self.ENGINE, self.OTHER):
+            (folder / Path(file).name).touch()
+        for env in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"):
+            monkeypatch.setenv(env, str(tmp_path))
+        assert ExcelBridge(auto_launch=False).find_modelrisk_xll_paths() == [str(folder / "ModelRisk.xll")]
+
+    def test_it_is_not_registered_again(self) -> None:
+        b = ExcelBridge(auto_launch=False)
+        b._app = SimpleNamespace(api=SimpleNamespace(AddIns=_AddIns(self.OTHER, self.ENGINE)))  # type: ignore[assignment]
+        b._ensure = lambda: b._app  # type: ignore[method-assign]
+        registered: list[str] = []
+        b.register_xll = lambda p: registered.append(p) or True  # type: ignore[method-assign]
+        assert b.register_modelrisk_xlls() == ["ModelRisk.xll"]
+        assert registered == [self.ENGINE]
+
+
 class TestConnectAutoLaunch:
     def test_connect_auto_launches_when_no_excel(self, monkeypatch) -> None:
         xw = _FakeXlwings()

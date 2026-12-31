@@ -107,7 +107,7 @@ def insert_distribution(
     description=(
         "ModelRisk: Wrap an existing distribution cell with "
         "VoseInput(\"name\")+ so it appears in the input list and "
-        "the Results Viewer."
+        "ModelRisk's results window."
     )
 )
 def wrap_with_input(
@@ -137,7 +137,7 @@ def wrap_with_input(
 @mcp.tool(
     description=(
         "ModelRisk: Wrap an existing output cell with VoseOutput(\"name\")+ "
-        "so it appears in the output list and Results Viewer."
+        "so it appears in the output list and ModelRisk's results window."
     )
 )
 def wrap_with_output(

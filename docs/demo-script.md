@@ -85,4 +85,4 @@ Final frame: the markdown summary visible in Claude with the mean / P5 / P95 / s
 
 - **Excel save dialog interrupts the flow.** Make sure auto-save is off and the workbook is already saved before recording.
 - **ModelRisk progress dialog covers the view.** Either set `hide_progress_window=true` in `set_simulation_settings` first, OR position Excel so the dialog appears off-camera.
-- **`get_simulation_results` returns empty.** ModelRisk needs the simulation to have *finished* and populated the Results Viewer. If it returns empty, run again — sometimes the dispatch happens before the run is fully complete.
+- **`get_simulation_results` returns empty.** ModelRisk needs the simulation to have *finished* and populated its results. If it returns empty, run again — sometimes the dispatch happens before the run is fully complete.

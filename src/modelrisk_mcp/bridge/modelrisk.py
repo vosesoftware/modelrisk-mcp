@@ -259,7 +259,7 @@ class ModelRiskBridge:
 
         # 3. Enable a ModelRisk add-in that's present but switched off.
         flipped = self._excel.enable_excel_addin(
-            lambda info: "modelrisk" in info["name"].lower()
+            lambda info: "modelrisk" in info["name"].lower() and "-ui-" not in info["name"].lower()
         )
         if flipped:
             steps.append(f"enabled add-in {', '.join(flipped)}")
